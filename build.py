@@ -12,4 +12,6 @@ if header != const:
 
 out = root / 'dist' / f'realbooru-enhancer.{header}.user.js'
 out.write_bytes(code.encode('utf-8'))
+# Same file under a name that never changes: the address Tampermonkey checks for updates.
+(out.parent / 'realbooru-enhancer.user.js').write_bytes(out.read_bytes())
 print(out.relative_to(root))

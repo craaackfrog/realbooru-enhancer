@@ -4,7 +4,7 @@ A userscript for Realbooru, plus the small Cloudflare Worker that syncs its sett
 
 ## Install
 
-Download `dist/realbooru-enhancer.<version>.user.js` and install it in Tampermonkey over your current copy.
+With Tampermonkey installed, open [this link](https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js) and confirm. Updates come from the same address.
 
 ## Layout
 
