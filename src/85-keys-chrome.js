@@ -244,6 +244,8 @@
     PANIC.title = document.title;
     PANIC.playing = [...document.querySelectorAll('video')].filter((v) => !v.paused);
     PANIC.playing.forEach((v) => v.pause());
+    stopSoulsSound();
+    stopHeartbeat();
     PANIC.icons = [...document.querySelectorAll('link[rel~="icon"]')].map((l) => [l, l.href]);
     PANIC.icons.forEach(([l]) => { l.href = PANIC_ICON; });
     document.title = 'Tidal locking - Almanac';

@@ -7,6 +7,7 @@
     logoFont: 'helvetica',
     showInsults: true,
     heartbeatSound: true,
+    soulsInsults: false,
     showBadges: true,
     keyboardNav: true,
     reduceMotion: false,
@@ -125,7 +126,7 @@
       else {
         const w = WEB_FONTS[settings.fontFamily];
         if (w) want.push(w[1]);
-        if (settings.showInsults) want.push(SOULS_FONT);
+        if (settings.soulsInsults) want.push(SOULS_FONT);
         if (WEB_LOGO[settings.logoFont]) want.push(WEB_LOGO[settings.logoFont]);
       }
       let changed = false;

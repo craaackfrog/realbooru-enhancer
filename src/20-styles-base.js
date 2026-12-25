@@ -261,7 +261,7 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
-/* ---------- Insult banner ("BONFIRE LIT") ---------- */
+/* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
   position: fixed; inset: 53% 0 auto; z-index: var(--rb-z-top);
   display: flex; align-items: center; justify-content: center;

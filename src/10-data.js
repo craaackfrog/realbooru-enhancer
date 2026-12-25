@@ -415,10 +415,107 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
+  /* ---------- Dark Souls insults: a church bell and a low choir in a stone hall (all synthesized) ---------- */
+  let soulsOut = null;
+  let hallImpulse = null;
+
+  function stopSoulsSound() {
+    if (!soulsOut) return;
+    soulsOut.gain.cancelScheduledValues(0);
+    soulsOut.gain.setValueAtTime(0, soulsOut.context.currentTime);
+    soulsOut.disconnect();
+    soulsOut = null;
+  }
+
+  // Hall echo: 2.6 s of fading noise.
+  function hallReverb(ctx) {
+    if (!hallImpulse) {
+      const n = Math.floor(ctx.sampleRate * 2.6);
+      hallImpulse = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = hallImpulse.getChannelData(c);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = hallImpulse;
+    return conv;
+  }
+
+  function playSoulsSound() {
+    stopSoulsSound();
+    if (!settings.heartbeatSound) return;
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02;
+    const end = t0 + settings.devToastMs / 1000 + 0.8; // the banner's fade-out
+    const out = soulsOut = ctx.createGain();
+    out.gain.value = 0.5;
+    out.connect(ctx.destination);
+    const mix = ctx.createGain();
+    const wet = ctx.createGain();
+    const hall = hallReverb(ctx);
+    wet.gain.value = 0.6;
+    mix.connect(out);
+    mix.connect(hall);
+    hall.connect(wet);
+    wet.connect(out);
+
+    // Bell: [ratio to the strike note, level, seconds to fade]. The 1.2 (minor third) makes it a church bell.
+    [[0.5, 0.3, 6], [1, 0.3, 5], [1.2, 0.22, 4], [1.5, 0.12, 3], [2, 0.2, 2.4], [2.74, 0.08, 1.4], [4.1, 0.05, 0.7]].forEach(([r, g, d]) => {
+      const o = ctx.createOscillator();
+      const a = ctx.createGain();
+      o.frequency.value = 146.8 * r;
+      a.gain.setValueAtTime(0.0001, t0);
+      a.gain.exponentialRampToValueAtTime(g, t0 + 0.008);
+      a.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(a);
+      a.connect(mix);
+      o.start(t0);
+      o.stop(t0 + d);
+    });
+
+    // Choir: an open fifth on D (no third, like plainchant), shaped into an "ah" by two vowel filters.
+    const choir = ctx.createGain();
+    choir.gain.setValueAtTime(0.0001, t0);
+    choir.gain.linearRampToValueAtTime(1.8, t0 + 0.9);
+    choir.gain.setValueAtTime(1.8, Math.max(t0 + 0.9, end - 1.2));
+    choir.gain.linearRampToValueAtTime(0.0001, Math.max(t0 + 1, end));
+    choir.connect(mix);
+    const vowels = [[620, 5, 1], [1050, 7, 0.5]].map(([f, q, g]) => {
+      const b = ctx.createBiquadFilter();
+      const a = ctx.createGain();
+      b.type = 'bandpass';
+      b.frequency.value = f;
+      b.Q.value = q;
+      a.gain.value = g;
+      b.connect(a);
+      a.connect(choir);
+      return b;
+    });
+    [73.4, 110, 146.8, 220, 293.7].forEach((f) => [-7, 6].forEach((cents) => {
+      const o = ctx.createOscillator();
+      const a = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = cents;
+      a.gain.value = 0.2;
+      o.connect(a);
+      vowels.forEach((b) => a.connect(b));
+      o.start(t0);
+      o.stop(Math.max(t0 + 1, end));
+    }));
+  }
+
   // Every insult goes through here so the sound always comes with it.
   function showInsult() {
-    showSoulsBanner(randomMessage());
-    startHeartbeat();
+    if (settings.soulsInsults) {
+      showSoulsBanner(randomMessage());
+      playSoulsSound();
+    } else {
+      showToast(randomMessage(), 'pink');
+      startHeartbeat();
+    }
   }
 
   // Full-width banner in the style of Dark Souls' "BONFIRE LIT". Clicks pass through it.

@@ -74,6 +74,7 @@
     logoFont: 'helvetica',
     showInsults: true,
     heartbeatSound: true,
+    soulsInsults: false,
     showBadges: true,
     keyboardNav: true,
     reduceMotion: false,
@@ -192,7 +193,7 @@
       else {
         const w = WEB_FONTS[settings.fontFamily];
         if (w) want.push(w[1]);
-        if (settings.showInsults) want.push(SOULS_FONT);
+        if (settings.soulsInsults) want.push(SOULS_FONT);
         if (WEB_LOGO[settings.logoFont]) want.push(WEB_LOGO[settings.logoFont]);
       }
       let changed = false;
@@ -648,10 +649,107 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
+  /* ---------- Dark Souls insults: a church bell and a low choir in a stone hall (all synthesized) ---------- */
+  let soulsOut = null;
+  let hallImpulse = null;
+
+  function stopSoulsSound() {
+    if (!soulsOut) return;
+    soulsOut.gain.cancelScheduledValues(0);
+    soulsOut.gain.setValueAtTime(0, soulsOut.context.currentTime);
+    soulsOut.disconnect();
+    soulsOut = null;
+  }
+
+  // Hall echo: 2.6 s of fading noise.
+  function hallReverb(ctx) {
+    if (!hallImpulse) {
+      const n = Math.floor(ctx.sampleRate * 2.6);
+      hallImpulse = ctx.createBuffer(2, n, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const d = hallImpulse.getChannelData(c);
+        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
+      }
+    }
+    const conv = ctx.createConvolver();
+    conv.buffer = hallImpulse;
+    return conv;
+  }
+
+  function playSoulsSound() {
+    stopSoulsSound();
+    if (!settings.heartbeatSound) return;
+    const ctx = audioCtx();
+    if (!ctx) return;
+    const t0 = ctx.currentTime + 0.02;
+    const end = t0 + settings.devToastMs / 1000 + 0.8; // the banner's fade-out
+    const out = soulsOut = ctx.createGain();
+    out.gain.value = 0.5;
+    out.connect(ctx.destination);
+    const mix = ctx.createGain();
+    const wet = ctx.createGain();
+    const hall = hallReverb(ctx);
+    wet.gain.value = 0.6;
+    mix.connect(out);
+    mix.connect(hall);
+    hall.connect(wet);
+    wet.connect(out);
+
+    // Bell: [ratio to the strike note, level, seconds to fade]. The 1.2 (minor third) makes it a church bell.
+    [[0.5, 0.3, 6], [1, 0.3, 5], [1.2, 0.22, 4], [1.5, 0.12, 3], [2, 0.2, 2.4], [2.74, 0.08, 1.4], [4.1, 0.05, 0.7]].forEach(([r, g, d]) => {
+      const o = ctx.createOscillator();
+      const a = ctx.createGain();
+      o.frequency.value = 146.8 * r;
+      a.gain.setValueAtTime(0.0001, t0);
+      a.gain.exponentialRampToValueAtTime(g, t0 + 0.008);
+      a.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.connect(a);
+      a.connect(mix);
+      o.start(t0);
+      o.stop(t0 + d);
+    });
+
+    // Choir: an open fifth on D (no third, like plainchant), shaped into an "ah" by two vowel filters.
+    const choir = ctx.createGain();
+    choir.gain.setValueAtTime(0.0001, t0);
+    choir.gain.linearRampToValueAtTime(1.8, t0 + 0.9);
+    choir.gain.setValueAtTime(1.8, Math.max(t0 + 0.9, end - 1.2));
+    choir.gain.linearRampToValueAtTime(0.0001, Math.max(t0 + 1, end));
+    choir.connect(mix);
+    const vowels = [[620, 5, 1], [1050, 7, 0.5]].map(([f, q, g]) => {
+      const b = ctx.createBiquadFilter();
+      const a = ctx.createGain();
+      b.type = 'bandpass';
+      b.frequency.value = f;
+      b.Q.value = q;
+      a.gain.value = g;
+      b.connect(a);
+      a.connect(choir);
+      return b;
+    });
+    [73.4, 110, 146.8, 220, 293.7].forEach((f) => [-7, 6].forEach((cents) => {
+      const o = ctx.createOscillator();
+      const a = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.value = f;
+      o.detune.value = cents;
+      a.gain.value = 0.2;
+      o.connect(a);
+      vowels.forEach((b) => a.connect(b));
+      o.start(t0);
+      o.stop(Math.max(t0 + 1, end));
+    }));
+  }
+
   // Every insult goes through here so the sound always comes with it.
   function showInsult() {
-    showSoulsBanner(randomMessage());
-    startHeartbeat();
+    if (settings.soulsInsults) {
+      showSoulsBanner(randomMessage());
+      playSoulsSound();
+    } else {
+      showToast(randomMessage(), 'pink');
+      startHeartbeat();
+    }
   }
 
   // Full-width banner in the style of Dark Souls' "BONFIRE LIT". Clicks pass through it.
@@ -1123,7 +1221,7 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
-/* ---------- Insult banner ("BONFIRE LIT") ---------- */
+/* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
   position: fixed; inset: 53% 0 auto; z-index: var(--rb-z-top);
   display: flex; align-items: center; justify-content: center;
@@ -7678,11 +7776,14 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         run: () => setSettingsView('font'),
       },
       toggle('toggle-insults', 'Insult toasts', settings.showInsults,
-        'A Dark Souls style banner with a random line when you open or favorite a post.',
+        'Pink toasts with a random line when you open or favorite a post.',
         'Insult toasts are off.', 'showInsults'),
       toggle('toggle-heartbeat', 'Heartbeat sound', settings.heartbeatSound,
-        'A lub-dub heartbeat plays while an insult is up, like the favorite cue in PMVHaven Enhancer.',
-        'Heartbeat sound is off.', 'heartbeatSound'),
+        'A lub-dub heartbeat plays while an insult toast is up, like the favorite cue in PMVHaven Enhancer.',
+        'Heartbeat sound is off. Dark Souls insults are silent too.', 'heartbeatSound'),
+      toggle('toggle-souls', 'Dark Souls insults', settings.soulsInsults,
+        'A BONFIRE LIT style banner replaces the insult toast. A bell and a choir replace the heartbeat.',
+        'Insults use the pink toast and the heartbeat.', 'soulsInsults'),
       toggle('toggle-badges', 'Favorite badges', settings.showBadges,
         'A heart appears on favorited thumbnails.',
         'Badges are hidden.', 'showBadges'),
@@ -8721,6 +8822,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     PANIC.title = document.title;
     PANIC.playing = [...document.querySelectorAll('video')].filter((v) => !v.paused);
     PANIC.playing.forEach((v) => v.pause());
+    stopSoulsSound();
+    stopHeartbeat();
     PANIC.icons = [...document.querySelectorAll('link[rel~="icon"]')].map((l) => [l, l.href]);
     PANIC.icons.forEach(([l]) => { l.href = PANIC_ICON; });
     document.title = 'Tidal locking - Almanac';
