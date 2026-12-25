@@ -1,25 +1,108 @@
 # Realbooru Enhancer
 
-A userscript for Realbooru, plus the small Cloudflare Worker that syncs its settings between browsers.
+An opinionated and, arguably, rather bloated userscript for browsing Realbooru. It adds a full-size viewer, keyboard navigation, a command palette, infinite scroll, a phone layout and optional encrypted sync between your browsers.
+
+Realbooru is an adult site. This script is for adults only, and it is not affiliated with Realbooru.
 
 ## Install
 
-With Tampermonkey installed, open [this link](https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js) and confirm. Updates come from the same address.
+1. Install [Tampermonkey](https://www.tampermonkey.net/). In Chrome and other Chromium browsers, also [allow it to run user scripts](https://www.tampermonkey.net/faq.php?q=Q209).
+2. Open **[realbooru-enhancer.user.js](https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js)** and confirm the install.
+3. Open or reload Realbooru.
 
-## Layout
+Tampermonkey checks the same address for updates.
+
+## What it does
+
+**Browsing**
+- **Viewer:** hold the mouse button on a thumbnail for half a second to open it full size, then move through the results without leaving the page. It has zoom, a video player and a post info panel.
+- **Previews:** videos and GIFs play on hover. Shake the pointer over a thumbnail for a larger preview.
+- **Infinite scroll** in post lists, the viewer and the palette.
+- **Site redesign:** one dark theme with your own accent color and fonts.
+
+**Favorites and tags**
+- **Favorites:** the pink heart uses your Realbooru account, so you need to be signed in. An Undo button follows each change.
+- **Starred tags:** the star on a tag adds it to your Sky, a map in the palette where you link tags into constellations.
+- **Taste:** a page of insights drawn from your favorites. You can dismiss any of them.
+
+**Tools**
+- **Command palette:** search posts and tags, run commands and change settings from one box.
+- **Upload drawer:** keeps tags, source, title and media at hand, and fills in the upload form. It never submits the form for you.
+- **Panic key:** swaps the page for a plain encyclopedia article, pauses video and renames the tab. Press it again to return.
+
+## Keyboard shortcuts
+
+| Key | Action |
+|---|---|
+| <kbd>Shift</kbd> <kbd>Space</kbd> | Open or close the command palette |
+| <kbd>`</kbd> or <kbd>P</kbd> | Panic key |
+| Arrow keys | Move over the grid; left and right browse in the viewer |
+| <kbd>Enter</kbd> | Open the selected post in the viewer |
+| <kbd>F</kbd> | Favorite |
+| <kbd>H</kbd> / <kbd>S</kbd> | Hide or show the header / tag sidebar |
+| <kbd>Shift</kbd> <kbd>D</kbd> | Open or close the upload drawer |
+| <kbd>Esc</kbd> | Back or close |
+
+In the viewer:
+
+| Key | Action |
+|---|---|
+| <kbd>O</kbd> | Post info |
+| <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> | Zoom in, zoom out, reset |
+| <kbd>Space</kbd> or <kbd>K</kbd> | Play or pause |
+| <kbd>J</kbd> / <kbd>L</kbd> | Skip 15 seconds back / forward |
+| <kbd>M</kbd> | Mute |
+
+In the palette, start with a prefix to narrow it down: `/` for search, `>` for commands, `*` for favorites. <kbd>Ctrl</kbd> <kbd>P</kbd> pins the selected search.
+
+## On a phone
+
+Phones and tablets get a touch layout automatically, in any mobile browser that runs userscripts.
+
+- Tap a thumbnail to open the viewer. Swipe left or right to browse, and down to close.
+- The palette opens from the header.
+- On the upload form, the drawer also opens from the header.
+
+If the wrong layout loads, add `?rbmobile=1` (touch) or `?rbmobile=0` (desktop) to a Realbooru address once. The choice is remembered.
+
+## Settings and backup
+
+Open the palette and choose **Settings**. Sounds, insult toasts, the panic key, the drawer and the site redesign can each be turned off there.
+
+**Info & backup**, also in the palette, saves your data to a file and loads it back.
+
+## Sync between browsers (optional)
+
+Sync covers settings, starred tags, constellations, pinned searches, dismissed insights and custom fonts. It runs on your own Cloudflare Worker. Your data is encrypted in the browser first, so the Worker only stores text it cannot read.
+
+1. In Cloudflare, create a Worker and replace its code with [`worker/sync-worker.js`](worker/sync-worker.js).
+2. Create a KV namespace and [bind it to the Worker](https://developers.cloudflare.com/kv/concepts/kv-bindings/) with the variable name `SYNC`.
+3. Deploy, then open the Worker's `workers.dev` address. It should say "Sync is ready."
+4. In the palette, open **Info & backup**, paste that address under **Sync** and press **Connect**.
+5. Press **Copy sync code**, and paste the code in the same place in each of your other browsers.
+
+Treat the sync code like a password: anyone who has it can read your synced data. Keep a copy, because it cannot be recovered from the Worker.
+
+**Older copies** lets you go back to one of the 12 most recent daily snapshots. Snapshots are kept for 90 days.
+
+## Development
 
 | Path | What it is |
 |---|---|
 | `src/` | The script, split by area. Files are joined in name order. |
 | `dist/` | The built script. Do not edit it by hand. |
-| `worker/sync-worker.js` | Cloudflare Worker. Needs a KV namespace bound as `SYNC`. |
+| `worker/` | The Cloudflare Worker for sync. |
 | `tests/` | Sync and interface tests. |
 
-## Change something
+You need Python 3 and Node.js. Set up the tests once with `npm install` and `npx playwright install chromium`.
 
 1. Edit a file in `src/`.
-2. Bump the version in `src/00-header.js`, both `@version` and `VERSION`.
-3. Run `npm test`.
+2. Bump the version in `src/00-header.js`, both `@version` and `VERSION`. Use a minor bump for new features and a patch bump for everything else.
+3. Run `npm test`. It builds the script and then tests it.
 4. Commit `src/` and `dist/` together.
 
 Never commit a sync code or a data backup file.
+
+## Credits
+
+Proudly vibecoded by crackfrog, Grok and Claude.
