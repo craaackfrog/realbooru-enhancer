@@ -261,6 +261,28 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
+/* ---------- Insult banner ("BONFIRE LIT") ---------- */
+.rb-souls, .rb-souls[popover] {
+  position: fixed; inset: 50% 0 auto; z-index: var(--rb-z-top);
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; max-width: none; height: auto; margin: 0; border: 0; overflow: visible;
+  box-sizing: border-box; padding: clamp(26px, 5vh, 48px) 5vw;
+  background: linear-gradient(transparent, rgba(0,0,0,.82) 28%, rgba(0,0,0,.82) 72%, transparent);
+  pointer-events: none; opacity: 0; transform: translateY(-50%);
+  transition: opacity .8s ease;
+}
+.rb-souls.show { opacity: 1; }
+.rb-souls-text {
+  position: relative; text-align: center; text-transform: uppercase; text-wrap: balance;
+  font-family: 'EB Garamond', 'Adobe Garamond Pro', Garamond, 'Times New Roman', serif !important;
+  font-size: clamp(34px, calc(118vw / var(--n)), 96px); font-weight: 500; line-height: 1.1; letter-spacing: .06em;
+  color: #ffe9b8; text-shadow: 0 0 .1em rgba(255,176,72,.55), 0 0 .45em rgba(255,120,24,.45);
+}
+.rb-souls-text::after {
+  content: attr(data-t); position: absolute; inset: 0;
+  color: #ffab4a; filter: blur(.07em); opacity: .35;
+}
+
 /* ---------- Debug blur: screenshot-safe mode (blurs every image and video) ---------- */
 html.rb-debug-blur .col.thumb img,
 html.rb-debug-blur span.thumb img,
@@ -274,11 +296,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }

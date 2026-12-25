@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.57.3
+// @version      1.58.0
 // @description  Full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.57.3';
+  const VERSION = '1.58.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -175,6 +175,7 @@
     'monospace': ["'JetBrains Mono', monospace", 'JetBrains+Mono:wght@400;600'],
   };
   const WEB_LOGO = { helvetica: 'Inter:wght@400;500;600;700;900', futura: 'Jost:wght@500;800' };
+  const SOULS_FONT = 'EB+Garamond:wght@500'; // insult banner
   function fontStackFor(v) {
     const cn = customName(v);
     if (cn) return "'" + cn + "', system-ui, sans-serif";
@@ -191,6 +192,7 @@
       else {
         const w = WEB_FONTS[settings.fontFamily];
         if (w) want.push(w[1]);
+        if (settings.showInsults) want.push(SOULS_FONT);
         if (WEB_LOGO[settings.logoFont]) want.push(WEB_LOGO[settings.logoFont]);
       }
       let changed = false;
@@ -646,10 +648,35 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
-  // Every insult toast goes through here so the sound always comes with it.
+  // Every insult goes through here so the sound always comes with it.
   function showInsult() {
-    showToast(randomMessage(), 'pink');
+    showSoulsBanner(randomMessage());
     startHeartbeat();
+  }
+
+  // Full-width banner in the style of Dark Souls' "BONFIRE LIT". Clicks pass through it.
+  function showSoulsBanner(message) {
+    document.querySelectorAll('.rb-souls').forEach((b) => b.remove());
+    const text = message.replace(/([^.])\.$/, '$1'); // the game's banners have no full stop
+    const banner = el('div', 'rb-souls rb-root');
+    const line = el('span', 'rb-souls-text', text);
+    line.dataset.t = text; // drawn again as the glow
+    banner.style.setProperty('--n', String(text.length));
+    banner.style.setProperty('--rb-souls-ms', settings.devToastMs + 'ms');
+    banner.setAttribute('role', 'status');
+    banner.appendChild(line);
+    banner.setAttribute('popover', 'manual');
+    document.body.appendChild(banner);
+    // Top layer, like the toasts, so it also shows over the viewer.
+    if (typeof banner.showPopover === 'function') {
+      try { banner.showPopover(); } catch (e) { /* older browser: z-index fallback */ }
+    }
+    void banner.offsetWidth; // start the fade from the hidden state
+    banner.classList.add('show');
+    setTimeout(() => {
+      banner.classList.remove('show');
+      setTimeout(() => banner.remove(), 900);
+    }, settings.devToastMs);
   }
 
   function randomMessage() {
@@ -1096,6 +1123,28 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
+/* ---------- Insult banner ("BONFIRE LIT") ---------- */
+.rb-souls, .rb-souls[popover] {
+  position: fixed; inset: 50% 0 auto; z-index: var(--rb-z-top);
+  display: flex; align-items: center; justify-content: center;
+  width: 100%; max-width: none; height: auto; margin: 0; border: 0; overflow: visible;
+  box-sizing: border-box; padding: clamp(26px, 5vh, 48px) 5vw;
+  background: linear-gradient(transparent, rgba(0,0,0,.82) 28%, rgba(0,0,0,.82) 72%, transparent);
+  pointer-events: none; opacity: 0; transform: translateY(-50%);
+  transition: opacity .8s ease;
+}
+.rb-souls.show { opacity: 1; }
+.rb-souls-text {
+  position: relative; text-align: center; text-transform: uppercase; text-wrap: balance;
+  font-family: 'EB Garamond', 'Adobe Garamond Pro', Garamond, 'Times New Roman', serif !important;
+  font-size: clamp(34px, calc(118vw / var(--n)), 96px); font-weight: 500; line-height: 1.1; letter-spacing: .06em;
+  color: #ffe9b8; text-shadow: 0 0 .1em rgba(255,176,72,.55), 0 0 .45em rgba(255,120,24,.45);
+}
+.rb-souls-text::after {
+  content: attr(data-t); position: absolute; inset: 0;
+  color: #ffab4a; filter: blur(.07em); opacity: .35;
+}
+
 /* ---------- Debug blur: screenshot-safe mode (blurs every image and video) ---------- */
 html.rb-debug-blur .col.thumb img,
 html.rb-debug-blur span.thumb img,
@@ -1109,11 +1158,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }
@@ -2420,6 +2469,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-tag-star.rb-spin { animation: rb-spinstar calc(500ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-toast-bar { display: block; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .35; transform-origin: left; animation: rb-barout 3200ms linear forwards; }
 @M .rb-toast:hover .rb-toast-bar { animation-play-state: paused; }
+@keyframes rb-souls-grow { from { transform: scale(.96); } to { transform: scale(1.03); } }
+@keyframes rb-souls-glow { from { transform: scale(1); opacity: .9; } to { transform: scale(1.14, 1.3); opacity: 0; } }
+@M .rb-souls-text { animation: rb-souls-grow calc(var(--rb-souls-ms) + 900ms) linear both; }
+@M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
 @M .rb-content-wrapper { transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)) scale(var(--rb-s, .97)); transition: transform calc(450ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-modal.open .rb-content-wrapper { transform: none; }
 @M .rb-slide-r { animation: rb-slr calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
@@ -7623,10 +7676,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         run: () => setSettingsView('font'),
       },
       toggle('toggle-insults', 'Insult toasts', settings.showInsults,
-        'Pink toasts with a random line when you open or favorite a post.',
+        'A Dark Souls style banner with a random line when you open or favorite a post.',
         'Insult toasts are off.', 'showInsults'),
       toggle('toggle-heartbeat', 'Heartbeat sound', settings.heartbeatSound,
-        'A lub-dub heartbeat plays while an insult toast is up, like the favorite cue in PMVHaven Enhancer.',
+        'A lub-dub heartbeat plays while an insult is up, like the favorite cue in PMVHaven Enhancer.',
         'Heartbeat sound is off.', 'heartbeatSound'),
       toggle('toggle-badges', 'Favorite badges', settings.showBadges,
         'A heart appears on favorited thumbnails.',

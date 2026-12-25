@@ -415,10 +415,35 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
-  // Every insult toast goes through here so the sound always comes with it.
+  // Every insult goes through here so the sound always comes with it.
   function showInsult() {
-    showToast(randomMessage(), 'pink');
+    showSoulsBanner(randomMessage());
     startHeartbeat();
+  }
+
+  // Full-width banner in the style of Dark Souls' "BONFIRE LIT". Clicks pass through it.
+  function showSoulsBanner(message) {
+    document.querySelectorAll('.rb-souls').forEach((b) => b.remove());
+    const text = message.replace(/([^.])\.$/, '$1'); // the game's banners have no full stop
+    const banner = el('div', 'rb-souls rb-root');
+    const line = el('span', 'rb-souls-text', text);
+    line.dataset.t = text; // drawn again as the glow
+    banner.style.setProperty('--n', String(text.length));
+    banner.style.setProperty('--rb-souls-ms', settings.devToastMs + 'ms');
+    banner.setAttribute('role', 'status');
+    banner.appendChild(line);
+    banner.setAttribute('popover', 'manual');
+    document.body.appendChild(banner);
+    // Top layer, like the toasts, so it also shows over the viewer.
+    if (typeof banner.showPopover === 'function') {
+      try { banner.showPopover(); } catch (e) { /* older browser: z-index fallback */ }
+    }
+    void banner.offsetWidth; // start the fade from the hidden state
+    banner.classList.add('show');
+    setTimeout(() => {
+      banner.classList.remove('show');
+      setTimeout(() => banner.remove(), 900);
+    }, settings.devToastMs);
   }
 
   function randomMessage() {

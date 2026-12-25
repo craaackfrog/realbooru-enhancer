@@ -352,6 +352,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-tag-star.rb-spin { animation: rb-spinstar calc(500ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-toast-bar { display: block; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .35; transform-origin: left; animation: rb-barout 3200ms linear forwards; }
 @M .rb-toast:hover .rb-toast-bar { animation-play-state: paused; }
+@keyframes rb-souls-grow { from { transform: scale(.96); } to { transform: scale(1.03); } }
+@keyframes rb-souls-glow { from { transform: scale(1); opacity: .9; } to { transform: scale(1.14, 1.3); opacity: 0; } }
+@M .rb-souls-text { animation: rb-souls-grow calc(var(--rb-souls-ms) + 900ms) linear both; }
+@M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
 @M .rb-content-wrapper { transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)) scale(var(--rb-s, .97)); transition: transform calc(450ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-modal.open .rb-content-wrapper { transform: none; }
 @M .rb-slide-r { animation: rb-slr calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
