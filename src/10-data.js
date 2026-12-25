@@ -415,7 +415,7 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
-  /* ---------- Dark Souls insults: a church bell and a low choir in a stone hall (all synthesized) ---------- */
+  /* ---------- Dark Souls insults: a sword leaving its scabbard in a stone hall (synthesized) ---------- */
   let soulsOut = null;
   let hallImpulse = null;
 
@@ -448,62 +448,72 @@
     const ctx = audioCtx();
     if (!ctx) return;
     const t0 = ctx.currentTime + 0.02;
-    const end = t0 + settings.devToastMs / 1000 + 0.8; // the banner's fade-out
+    const free = t0 + 0.42; // the tip leaves the scabbard
     const out = soulsOut = ctx.createGain();
     out.gain.value = 0.5;
     out.connect(ctx.destination);
     const mix = ctx.createGain();
     const wet = ctx.createGain();
     const hall = hallReverb(ctx);
-    wet.gain.value = 0.6;
+    wet.gain.value = 0.35;
     mix.connect(out);
     mix.connect(hall);
     hall.connect(wet);
     wet.connect(out);
 
-    // Bell: [ratio to the strike note, level, seconds to fade]. The 1.2 (minor third) makes it a church bell.
-    [[0.5, 0.3, 6], [1, 0.3, 5], [1.2, 0.22, 4], [1.5, 0.12, 3], [2, 0.2, 2.4], [2.74, 0.08, 1.4], [4.1, 0.05, 0.7]].forEach(([r, g, d]) => {
+    // Scrape: hiss that climbs in pitch and level as the blade speeds up, then stops short.
+    const n = Math.floor(ctx.sampleRate * 0.6);
+    const hiss = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const scrape = ctx.createGain();
+    scrape.gain.setValueAtTime(0.0001, t0);
+    scrape.gain.exponentialRampToValueAtTime(0.25, t0 + 0.06);
+    scrape.gain.exponentialRampToValueAtTime(1.1, free);
+    scrape.gain.exponentialRampToValueAtTime(0.0001, free + 0.14);
+    // Steel grating on the scabbard's mouth: a fast flutter that speeds up.
+    const grate = ctx.createGain();
+    const flutter = ctx.createOscillator();
+    const depth = ctx.createGain();
+    grate.gain.value = 0.7;
+    depth.gain.value = 0.3;
+    flutter.type = 'triangle';
+    flutter.frequency.setValueAtTime(45, t0);
+    flutter.frequency.exponentialRampToValueAtTime(130, free);
+    flutter.connect(depth);
+    depth.connect(grate.gain);
+    grate.connect(scrape);
+    scrape.connect(mix);
+    [[2200, 5200, 3, 1], [4300, 9000, 5, 0.8]].forEach(([from, to, q, g]) => {
+      const src = ctx.createBufferSource();
+      const band = ctx.createBiquadFilter();
+      const a = ctx.createGain();
+      src.buffer = hiss;
+      band.type = 'bandpass';
+      band.Q.value = q;
+      band.frequency.setValueAtTime(from, t0);
+      band.frequency.exponentialRampToValueAtTime(to, free);
+      a.gain.value = g;
+      src.connect(band);
+      band.connect(a);
+      a.connect(grate);
+      src.start(t0);
+    });
+    flutter.start(t0);
+    flutter.stop(t0 + 0.6);
+
+    // Ring: the freed blade. Uneven partials sound like steel, and each close pair shimmers.
+    [[1870, 0.1, 3.6], [3140, 0.12, 4.4], [4720, 0.09, 3.4], [6610, 0.06, 2.4], [8950, 0.035, 1.4]].forEach(([f, g, len]) => [0, 5].forEach((off) => {
       const o = ctx.createOscillator();
       const a = ctx.createGain();
-      o.frequency.value = 146.8 * r;
-      a.gain.setValueAtTime(0.0001, t0);
-      a.gain.exponentialRampToValueAtTime(g, t0 + 0.008);
-      a.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+      o.frequency.value = f + off;
+      a.gain.setValueAtTime(0.0001, t0 + 0.2);
+      a.gain.exponentialRampToValueAtTime(g, free);
+      a.gain.exponentialRampToValueAtTime(0.0001, free + len);
       o.connect(a);
       a.connect(mix);
-      o.start(t0);
-      o.stop(t0 + d);
-    });
-
-    // Choir: an open fifth on D (no third, like plainchant), shaped into an "ah" by two vowel filters.
-    const choir = ctx.createGain();
-    choir.gain.setValueAtTime(0.0001, t0);
-    choir.gain.linearRampToValueAtTime(1.8, t0 + 0.9);
-    choir.gain.setValueAtTime(1.8, Math.max(t0 + 0.9, end - 1.2));
-    choir.gain.linearRampToValueAtTime(0.0001, Math.max(t0 + 1, end));
-    choir.connect(mix);
-    const vowels = [[620, 5, 1], [1050, 7, 0.5]].map(([f, q, g]) => {
-      const b = ctx.createBiquadFilter();
-      const a = ctx.createGain();
-      b.type = 'bandpass';
-      b.frequency.value = f;
-      b.Q.value = q;
-      a.gain.value = g;
-      b.connect(a);
-      a.connect(choir);
-      return b;
-    });
-    [73.4, 110, 146.8, 220, 293.7].forEach((f) => [-7, 6].forEach((cents) => {
-      const o = ctx.createOscillator();
-      const a = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = f;
-      o.detune.value = cents;
-      a.gain.value = 0.2;
-      o.connect(a);
-      vowels.forEach((b) => a.connect(b));
-      o.start(t0);
-      o.stop(Math.max(t0 + 1, end));
+      o.start(t0 + 0.2);
+      o.stop(free + len);
     }));
   }
 

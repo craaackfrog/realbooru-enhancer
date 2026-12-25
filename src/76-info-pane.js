@@ -341,7 +341,7 @@
         'A lub-dub heartbeat plays while an insult toast is up, like the favorite cue in PMVHaven Enhancer.',
         'Heartbeat sound is off. Dark Souls insults are silent too.', 'heartbeatSound'),
       toggle('toggle-souls', 'Dark Souls insults', settings.soulsInsults,
-        'A BONFIRE LIT style banner replaces the insult toast. A bell and a choir replace the heartbeat.',
+        'A BONFIRE LIT style banner replaces the insult toast. A sword being drawn replaces the heartbeat.',
         'Insults use the pink toast and the heartbeat.', 'soulsInsults'),
       toggle('toggle-badges', 'Favorite badges', settings.showBadges,
         'A heart appears on favorited thumbnails.',
