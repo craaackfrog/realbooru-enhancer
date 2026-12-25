@@ -4,6 +4,11 @@ An opinionated and, arguably, rather bloated userscript for browsing Realbooru. 
 
 Realbooru is an adult site. This script is for adults only, and it is not affiliated with Realbooru.
 
+<img src="docs/media/grid.webp" alt="Realbooru post list with the script on: dark theme, tag sidebar and a grid of plain color gradients" width="100%">
+
+> [!NOTE]
+> **The pictures and clips on this page use placeholders.** The interface is the real script, but every thumbnail, image and video is a plain color gradient standing in for the site's actual content. The tags, counts and posts are made up too.
+
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/). In Chrome and other Chromium browsers, also [allow it to run user scripts](https://www.tampermonkey.net/faq.php?q=Q209).
@@ -14,21 +19,60 @@ Tampermonkey checks the same address for updates.
 
 ## What it does
 
-**Browsing**
-- **Viewer:** hold the mouse button on a thumbnail for half a second to open it full size, then move through the results without leaving the page. It has zoom, a video player and a post info panel.
-- **Previews:** videos and GIFs play on hover. Shake the pointer over a thumbnail for a larger preview.
-- **Infinite scroll** in post lists, the viewer and the palette.
-- **Site redesign:** one dark theme with your own accent color and fonts.
+### Viewer
 
-**Favorites and tags**
-- **Favorites:** the pink heart uses your Realbooru account, so you need to be signed in. An Undo button follows each change.
-- **Starred tags:** the star on a tag adds it to your Sky, a map in the palette where you link tags into constellations.
-- **Taste:** a page of insights drawn from your favorites. You can dismiss any of them.
+Hold the mouse button on a thumbnail for half a second to open it full size, then move through the results without leaving the page. <kbd>O</kbd> opens the post info and <kbd>F</kbd> favorites the post.
 
-**Tools**
-- **Command palette:** search posts and tags, run commands and change settings from one box.
-- **Upload drawer:** keeps tags, source, title and media at hand, and fills in the upload form. It never submits the form for you.
-- **Panic key:** swaps the page for a plain encyclopedia article, pauses video and renames the tab. Press it again to return.
+<img src="docs/media/viewer.webp" alt="Clip: a thumbnail opens in the viewer, the arrow keys browse, O opens post info and F adds a favorite" width="100%">
+
+Videos get their own player, and everything can be zoomed.
+
+<img src="docs/media/video.webp" alt="The viewer playing a placeholder video, with the seek bar and controls" width="100%">
+
+### Previews
+
+Shake the pointer over a thumbnail for a larger preview. Videos and GIFs also play on hover.
+
+<img src="docs/media/peek.webp" alt="Clip: shaking the pointer over a thumbnail opens a larger preview" width="100%">
+
+### Command palette
+
+<kbd>Shift</kbd> <kbd>Space</kbd> opens one box to search posts and tags, run commands and change settings.
+
+<img src="docs/media/palette.webp" alt="Clip: searching a tag in the palette, previewing results, then listing commands" width="100%">
+
+### Starred tags and the Sky
+
+The star on a tag adds it to your Sky, a map in the palette. Drop one star on another to link them into a constellation.
+
+<img src="docs/media/sky.webp" alt="Clip: dragging one star onto another in the Sky to link them" width="100%">
+
+### Favorites
+
+The pink heart uses your Realbooru account, so you need to be signed in. An Undo button follows each change. The favorites page gets its own layout, with search by tag.
+
+<img src="docs/media/favorites.webp" alt="The favorites page with a large counter, a search bar and a grid" width="100%">
+
+**Taste**, in the palette, turns your favorites into insights. You can dismiss any of them.
+
+<img src="docs/media/taste.webp" alt="The Taste page listing insights and top tags" width="100%">
+
+### Upload drawer
+
+<kbd>Shift</kbd> <kbd>D</kbd> opens a drawer that keeps tags, source, title and media at hand, and fills in the upload form. It never submits the form for you.
+
+<img src="docs/media/drawer.webp" alt="Clip: loading tags into the drawer and filling in the upload form" width="100%">
+
+### Panic key
+
+<kbd>P</kbd> or <kbd>`</kbd> swaps the page for a plain encyclopedia article, pauses video and renames the tab. Press it again to return.
+
+<img src="docs/media/panic.webp" alt="Clip: the page turns into an article about tidal locking and back" width="100%">
+
+### And also
+
+- Infinite scroll in post lists, the viewer and the palette.
+- One dark theme across the site, with your own accent color and fonts.
 
 ## Keyboard shortcuts
 
@@ -58,6 +102,8 @@ In the palette, start with a prefix to narrow it down: `/` for search, `>` for c
 ## On a phone
 
 Phones and tablets get a touch layout automatically, in any mobile browser that runs userscripts.
+
+<img src="docs/media/phone.webp" alt="Three phone screens: the post grid, the viewer and the command palette" width="100%">
 
 - Tap a thumbnail to open the viewer. Swipe left or right to browse, and down to close.
 - The palette opens from the header.
@@ -93,6 +139,7 @@ Treat the sync code like a password: anyone who has it can read your synced data
 | `dist/` | The built script. Do not edit it by hand. |
 | `worker/` | The Cloudflare Worker for sync. |
 | `tests/` | Sync and interface tests. |
+| `docs/media/` | Pictures and clips for this page. |
 
 You need Python 3 and Node.js. Set up the tests once with `npm install` and `npx playwright install chromium`.
 
