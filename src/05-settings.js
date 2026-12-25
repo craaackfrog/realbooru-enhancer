@@ -108,7 +108,7 @@
     'monospace': ["'JetBrains Mono', monospace", 'JetBrains+Mono:wght@400;600'],
   };
   const WEB_LOGO = { helvetica: 'Inter:wght@400;500;600;700;900', futura: 'Jost:wght@500;800' };
-  const SOULS_FONT = 'EB+Garamond:wght@500'; // insult banner
+  const SOULS_FONT = 'EB+Garamond:wght@400'; // insult banner
   function fontStackFor(v) {
     const cn = customName(v);
     if (cn) return "'" + cn + "', system-ui, sans-serif";

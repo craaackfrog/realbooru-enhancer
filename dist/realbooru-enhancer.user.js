@@ -175,7 +175,7 @@
     'monospace': ["'JetBrains Mono', monospace", 'JetBrains+Mono:wght@400;600'],
   };
   const WEB_LOGO = { helvetica: 'Inter:wght@400;500;600;700;900', futura: 'Jost:wght@500;800' };
-  const SOULS_FONT = 'EB+Garamond:wght@500'; // insult banner
+  const SOULS_FONT = 'EB+Garamond:wght@400'; // insult banner
   function fontStackFor(v) {
     const cn = customName(v);
     if (cn) return "'" + cn + "', system-ui, sans-serif";
@@ -1125,11 +1125,11 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 
 /* ---------- Insult banner ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
-  position: fixed; inset: 50% 0 auto; z-index: var(--rb-z-top);
+  position: fixed; inset: 53% 0 auto; z-index: var(--rb-z-top);
   display: flex; align-items: center; justify-content: center;
   width: 100%; max-width: none; height: auto; margin: 0; border: 0; overflow: visible;
-  box-sizing: border-box; padding: clamp(26px, 5vh, 48px) 5vw;
-  background: linear-gradient(transparent, rgba(0,0,0,.82) 28%, rgba(0,0,0,.82) 72%, transparent);
+  box-sizing: border-box; min-height: 25vh; padding: 8vh 5vw;
+  background: linear-gradient(transparent, rgba(0,0,0,.72) 25%, rgba(0,0,0,.72) 75%, transparent);
   pointer-events: none; opacity: 0; transform: translateY(-50%);
   transition: opacity .8s ease;
 }
@@ -1137,13 +1137,15 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 .rb-souls-text {
   position: relative; text-align: center; text-transform: uppercase; text-wrap: balance;
   font-family: 'EB Garamond', 'Adobe Garamond Pro', Garamond, 'Times New Roman', serif !important;
-  font-size: clamp(34px, calc(118vw / var(--n)), 96px); font-weight: 500; line-height: 1.1; letter-spacing: .06em;
-  color: #ffe9b8; text-shadow: 0 0 .1em rgba(255,176,72,.55), 0 0 .45em rgba(255,120,24,.45);
+  font-size: clamp(34px, calc(124vw / var(--n)), 104px); font-weight: 400; line-height: 1; letter-spacing: .02em;
+  color: #ffe45c; transform: scaleY(1.5); /* tall letters, as in the game */
 }
-.rb-souls-text::after {
-  content: attr(data-t); position: absolute; inset: 0;
-  color: #ffab4a; filter: blur(.07em); opacity: .35;
+/* Zoom blur: two larger, softer copies behind the text */
+.rb-souls-text::before, .rb-souls-text::after {
+  content: attr(data-t); position: absolute; inset: 0; z-index: -1;
+  color: #fb853c; filter: blur(.03em); opacity: .5; transform: scale(1.05);
 }
+.rb-souls-text::after { filter: blur(.06em); opacity: .3; transform: scale(1.12); }
 
 /* ---------- Debug blur: screenshot-safe mode (blurs every image and video) ---------- */
 html.rb-debug-blur .col.thumb img,
@@ -2469,10 +2471,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-tag-star.rb-spin { animation: rb-spinstar calc(500ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-toast-bar { display: block; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .35; transform-origin: left; animation: rb-barout 3200ms linear forwards; }
 @M .rb-toast:hover .rb-toast-bar { animation-play-state: paused; }
-@keyframes rb-souls-grow { from { transform: scale(.96); } to { transform: scale(1.03); } }
-@keyframes rb-souls-glow { from { transform: scale(1); opacity: .9; } to { transform: scale(1.14, 1.3); opacity: 0; } }
+@keyframes rb-souls-grow { from { transform: scale(.96, 1.44); } to { transform: scale(1.03, 1.545); } }
+@keyframes rb-souls-glow { from { transform: scale(1); opacity: .9; } }
 @M .rb-souls-text { animation: rb-souls-grow calc(var(--rb-souls-ms) + 900ms) linear both; }
-@M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
+@M .rb-souls-text::before, @M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
 @M .rb-content-wrapper { transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)) scale(var(--rb-s, .97)); transition: transform calc(450ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-modal.open .rb-content-wrapper { transform: none; }
 @M .rb-slide-r { animation: rb-slr calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
