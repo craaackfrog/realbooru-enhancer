@@ -67,7 +67,7 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   const first = await d.ids();
   await d.shot('desktop');
   ok(!d.errs.length, 'home loads clean ' + (d.errs[0] || ''));
-  ok(first.length === 20 && new Set(first).size === 20, 'first 20 posts, no repeats');
+  ok(first.length === 40 && new Set(first).size === 40, 'enough posts to fill the screen, no repeats');
   ok(!first.some((id) => FAV.some((f) => String(f.id) === id)), 'no post that is already a favorite');
   ok(!(await d.locator('#static-index').isVisible()) && !(await d.getByText('loose text').isVisible()), "the site's own home is hidden");
   ok(await d.$$eval('.rb-feed-grid .thumb', (l) => l.every((c) => { const w = c.querySelector('.rb-why'); return w.textContent && getComputedStyle(w).opacity === '1'; })), 'every post says why, without hover');
@@ -76,7 +76,7 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   ok(lists.length <= 16, 'one batch takes ' + lists.length + ' listings');
   const b1 = await d.full();
   ok(b1.full && b1.items.every((i) => i.f.length === byId.get(i.id).t.length), 'full tags read from every post page');
-  ok(JSON.stringify((await d.ids()).slice(0, 20)) === JSON.stringify(first), 'posts on screen did not move');
+  ok(JSON.stringify((await d.ids()).slice(0, 40)) === JSON.stringify(first), 'posts on screen did not move');
   ok(d.hits.length === new Set(d.hits).size, 'no page asked for twice');
   // less of
   const cell = d.locator('.rb-feed-grid .thumb').nth(1);
@@ -89,7 +89,7 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   ok(!(await d.ids()).some((id) => byId.get(id).t.includes(key)), 'less ' + tag + ' takes its posts out');
   await d.shot('less');
   await d.getByRole('button', { name: 'Undo' }).click(); await d.waitForTimeout(200);
-  ok(JSON.stringify((await d.ids()).slice(0, 20)) === JSON.stringify(first), 'undo puts them back in place');
+  ok(JSON.stringify((await d.ids()).slice(0, 40)) === JSON.stringify(first), 'undo puts them back in place');
   await d.locator('.rb-feed-grid .thumb').nth(1).hover(); await d.locator('.rb-feed-grid .thumb').nth(1).locator('.rb-feed-less').click(); await d.getByRole('button', { name: 'Just this post' }).click(); await d.waitForTimeout(200);
   ok(!(await d.ids()).includes(first[1]) && (await d.ids()).includes(first[0]), 'just this post');
   // sources
@@ -118,10 +118,17 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   ok((await d.ids()).length > before, 'the viewer keeps going into the next posts');
   await d.keyboard.press('Escape'); await d.waitForTimeout(500);
   // reload uses the saved batch, refresh makes a new one without what was seen
-  await d.waitForTimeout(1000); let n = d.hits.length; await d.reload(); await d.waitForSelector('.rb-feed-grid .thumb'); await d.waitForTimeout(400);
+  await d.full(); await d.waitForTimeout(1000); let n = d.hits.length; await d.reload(); await d.waitForSelector('.rb-feed-grid .thumb'); await d.waitForTimeout(400);
   ok(d.hits.length === n, 'a reload asks the site for nothing');
-  await d.mouse.move(900, 500); for (let i = 0; i < 14; i++) { await d.mouse.wheel(0, 900); await d.waitForTimeout(150); }
-  ok(await d.getByText("That's all of it. Go outside.").isVisible(), 'the batch has an end'); await d.shot('end');
+  ok(!(await d.getByText('Go outside').count()), 'no end in sight');
+  const wheel = async (max, stop) => { for (let i = 0; i < max && !(stop && await d.getByText(stop).count()); i++) { await d.mouse.wheel(0, 900); await d.waitForTimeout(100); } };
+  await d.mouse.move(900, 500); d.down = true; await wheel(40, 'Realbooru did not answer.'); const cutOff = await d.ids();
+  d.down = false; await d.getByRole('button', { name: 'Try again' }).click(); await wheel(10); await d.waitForTimeout(900);
+  const long = await d.ids(); ok(long.length > cutOff.length + 20, 'scrolling keeps loading, also after an outage: ' + cutOff.length + ', then ' + long.length + ' posts');
+  ok(await d.locator('.rb-feed-grid .rb-feed-in').count() === 0, 'posts already there do not animate again');
+  await wheel(100, 'Go outside');
+  const last = await d.ids(); ok(last.length > long.length && new Set(last).size === last.length, 'no repeats in ' + last.length + ' posts');
+  ok(await d.getByText("That's all of it. Go outside.").isVisible(), 'it ends when every source is dry'); await d.shot('end');
   const seen = await d.gm('rb_feed_seen'); ok(seen.length >= 10, seen.length + ' posts marked as seen');
   await d.getByRole('button', { name: 'New batch' }).last().click(); await d.waitForSelector('.rb-feed-grid .thumb'); await d.waitForTimeout(300);
   ok(!(await d.gm('rb_feed')).items.some((i) => seen.includes(i.id)), 'a new batch has nothing you have seen');

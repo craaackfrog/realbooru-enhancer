@@ -14,7 +14,7 @@
   const FEED_MAX_AGE = 6 * 60 * 60 * 1000;
   const FEED_SIZE = 60, FEED_STEP = 20, FEED_AUTO = 7, FEED_IDLE = 8;
   const FEED_ICO = { con: 'constellation', star: 'star', fav: 'heart', new: 'compass', add: 'search', pin: 'pin', old: 'search' };
-  const FEED = { on: false, busy: false, failed: false, reading: false, batch: null, shown: FEED_STEP, menu: null, cells: new Map(), ui: null, got: new Set(), loading: new Set(), more: false, hints: [], plan: [], popular: null };
+  const FEED = { on: false, busy: false, failed: false, reading: false, batch: null, shown: FEED_STEP, menu: null, cells: new Map(), ui: null, got: new Set(), loading: new Set(), more: false, hints: [], next: null, pages: new Map(), dry: false, stuck: false, plan: [], popular: null };
   const feedNice = (t) => String(t).replace(/_/g, ' ');
 
   function isHomePage() {
@@ -24,7 +24,7 @@
   function feedList(k) {
     try { const v = jparse(GM_getValue(k, '[]')); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch (e) { return []; }
   }
-  function setFeedList(k, v) { GM_setValue(k, jstr(v)); cloudTouch(); }
+  function setFeedList(k, v) { FEED.dry = false; GM_setValue(k, jstr(v)); cloudTouch(); }
 
   /* ---------- seen posts ---------- */
   let feedSeenNew = new Set();
@@ -45,7 +45,6 @@
     feedSeenNew.add(id);
     clearTimeout(feedSeenT);
     feedSeenT = setTimeout(saveFeedSeen, 800);
-    paintFeedCount();
   }
 
   /* ---------- taste: how many favorites carry each tag ---------- */
@@ -158,30 +157,38 @@
   function loadFeed() {
     try { const b = jparse(GM_getValue(FEED_KEY, 'null')); return b && Array.isArray(b.items) && Array.isArray(b.src) ? b : null; } catch (e) { return null; }
   }
-  function saveFeed() { GM_setValue(FEED_KEY, jstr(FEED.batch)); }
+  // A long session keeps its last posts only.
+  function saveFeed() { GM_setValue(FEED_KEY, jstr(Object.assign({}, FEED.batch, { items: FEED.batch.items.slice(-400) }))); }
 
-  // The unseen posts of one source, by post id.
-  async function fetchFeedSource(s, deep) {
+  // One listing page. Kept until the next refresh, since a source comes up again with most of its page unused.
+  async function feedPage(q, pid) {
+    const key = pid + ' ' + q;
+    if (!FEED.pages.has(key)) FEED.pages.set(key, parseFeedPage(await fetchListPage(q, pid)));
+    return FEED.pages.get(key);
+  }
+
+  // The unseen posts of one source, by post id. With `have` (the ids already in the feed) it carries on from the last page it read.
+  async function fetchFeedSource(s, deep, have) {
     const less = feedList(FEED_LESS), mine = new Map();
     const no = less.slice(0, 3).map((t) => ' -' + t).join('');
     const take = (rows) => rows.forEach((r) => {
-      if (feedSeen().has(r.id) || isFav(r.id) || feedTags(r).some((t) => less.includes(t))) return;
-      mine.set(r.id, Object.assign(r, { s: s.id }));
+      if ((have && have.has(r.id)) || feedSeen().has(r.id) || isFav(r.id) || feedTags(r).some((t) => less.includes(t))) return;
+      mine.set(r.id, Object.assign({}, r, { s: s.id }));
     });
     let q = '', rows = [];
+    const older = async (pid) => {
+      rows = await feedPage(q, pid);
+      take(rows);
+      if (rows.length) deep[q] = pid + 50; else delete deep[q];
+    };
     for (const x of s.qs) {
       q = x + no;
-      rows = parseFeedPage(await fetchListPage(q, 0));
-      take(rows);
+      if (have && deep[q]) await older(deep[q]);
+      else { rows = await feedPage(q, 0); take(rows); }
       if (mine.size >= 8) return mine;
     }
-    // Nothing much new on the first page: go one page further back than last time.
-    if (rows.length >= 40) {
-      const pid = deep[q] || 50;
-      const more = parseFeedPage(await fetchListPage(q, pid));
-      take(more);
-      if (more.length) deep[q] = pid + 50; else delete deep[q];
-    }
+    // Nothing much new: go one page further back than last time.
+    if (rows.length >= 40) await older(deep[q] || 50);
     return mine;
   }
   const feedSrcRow = ({ id, kind, name, tags }) => ({ id, kind, name, tags });
@@ -192,7 +199,7 @@
     const round = old ? (old.round || 0) + 1 : 0;
     const deep = Object.assign({}, old && old.deep);
     const src = planFeed(round), found = new Map();
-    Object.assign(FEED, { busy: true, failed: false, menu: null, plan: src, got: new Set() });
+    Object.assign(FEED, { busy: true, failed: false, dry: false, stuck: false, menu: null, plan: src, got: new Set(), pages: new Map() });
     renderFeed();
     let fails = 0;
     await feedPool(src, 3, async (s) => {
@@ -216,6 +223,37 @@
     readFeedTags();
   }
 
+  // The next stretch of the feed: the next sources in turn, further back in the ones already used.
+  function moreFeed() {
+    if (!FEED.next) FEED.next = extendFeed().finally(() => { FEED.next = null; renderFeed(); });
+    return FEED.next;
+  }
+  async function extendFeed() {
+    const b = FEED.batch;
+    if (!b || FEED.busy || FEED.dry || FEED.stuck) return;
+    // Three rounds with nothing new in any source is the end.
+    for (let i = 0; i < 3; i++) {
+      b.round++;
+      const src = planFeed(b.round), found = new Map(), have = new Set(b.items.map((it) => it.id));
+      let fails = 0;
+      await feedPool(src, 3, async (s) => {
+        try { (await fetchFeedSource(s, b.deep, have)).forEach((r, id) => { if (!found.has(id)) found.set(id, r); }); } catch (e) { fails++; }
+      });
+      if (FEED.batch !== b) return;
+      if (src.length && fails === src.length) { FEED.stuck = true; return; }
+      const now = new Set(b.items.map((it) => it.id)); // a source may have been added meanwhile
+      const items = orderFeed([...found.values()].filter((r) => !now.has(r.id)), src).slice(0, FEED_SIZE);
+      if (!items.length) continue;
+      b.src.push(...src.filter((s) => !b.src.some((x) => x.id === s.id)).map(feedSrcRow));
+      b.items.push(...items);
+      b.full = false;
+      saveFeed();
+      readFeedTags();
+      return;
+    }
+    FEED.dry = true;
+  }
+
   // Puts a source into the feed now, with its posts first.
   async function addFeedSource(s) {
     const b = FEED.batch;
@@ -227,7 +265,7 @@
     FEED.loading.add(s.id);
     paintFeedSide();
     try {
-      const got = await fetchFeedSource(feedPlan(s, b.round), b.deep);
+      const got = await fetchFeedSource(feedPlan(s, b.round), b.deep, new Set(b.items.map((it) => it.id)));
       if (FEED.batch !== b) return;
       const have = new Set(b.items.map((it) => it.id));
       const fresh = orderFeed([...got.values()].filter((r) => !have.has(r.id)), [s]).slice(0, 12);
@@ -353,6 +391,7 @@
   function feedCell(it) {
     const c = el('div', 'col thumb rb-feed-in');
     c.id = 's' + it.id;
+    c.addEventListener('animationend', (e) => { if (e.target === c) c.classList.remove('rb-feed-in'); });
     const a = el('a');
     a.href = postPageUrl(it.id);
     const img = el('img');
@@ -376,12 +415,6 @@
     }
     if (FEED.eye) FEED.eye.observe(c);
     return c;
-  }
-
-  function paintFeedCount() {
-    if (!FEED.on || !FEED.ui) return;
-    const n = FEED.busy ? 0 : feedLive().filter((it) => !feedSeen().has(it.id)).length;
-    FEED.ui.count.textContent = n ? n + ' new' : '';
   }
 
   function feedSrcButton(s, cls, end, run) {
@@ -508,7 +541,6 @@
     if (FEED.start) { renderFeedStart(); return; }
     if (u.top.parentNode !== u.main) u.main.replaceChildren(u.top, u.grid, u.foot);
     u.again.disabled = FEED.busy;
-    paintFeedCount();
     paintFeedSide();
     document.querySelectorAll('.rb-feed-sheet').forEach((n) => n.remove());
     if (FEED.busy) {
@@ -531,7 +563,8 @@
     });
     // Leave the grid alone when nothing changed, so a playing hover video is not cut off.
     const now = [...u.grid.children];
-    if (now.length !== cells.length || cells.some((c, i) => c !== now[i])) u.grid.replaceChildren(...cells);
+    if (now.every((c, i) => c === cells[i])) u.grid.append(...cells.slice(now.length));
+    else u.grid.replaceChildren(...cells);
     refreshBadges();
     if (FEED.menu && MOBILE) {
       const it = show.find((x) => x.id === FEED.menu);
@@ -544,17 +577,31 @@
     }
     const fresh = () => feedButton('rb-feed-pill main', null, 'New batch', () => { buildFeed(); window.scrollTo({ top: 0 }); });
     if (live.length > show.length) u.foot.replaceChildren();
-    else if (live.length) u.foot.replaceChildren(feedNote("That's all of it. Go outside.", fresh()));
+    else if (FEED.stuck) u.foot.replaceChildren(feedNote('Realbooru did not answer.', feedButton('rb-feed-pill main', null, 'Try again', () => { FEED.stuck = false; moreFeed(); renderFeed(); })));
+    else if (!FEED.dry) {
+      const wait = el('div', 'items');
+      wait.append(...mapN(6, () => el('div', 'rb-feed-skel')));
+      u.foot.replaceChildren(wait);
+    } else if (live.length) u.foot.replaceChildren(feedNote("That's all of it. Go outside.", fresh()));
     else if (FEED.batch.items.length) u.foot.replaceChildren(feedNote('You ruled out everything. Impressive.', fresh()));
     else u.foot.replaceChildren(feedNote("You've seen it all. Literally.", feedButton('rb-feed-pill main', null, 'Check again', buildFeed)));
+    requestAnimationFrame(fillFeed);
   }
 
-  // Shows the next posts of the batch. Returns false when there are none left.
+  // Shows the next posts, and has more on the way before they run out. Returns false when none are ready.
   function growFeed() {
-    if (!FEED.on || FEED.busy || FEED.start || feedLive().length <= FEED.shown) return false;
-    FEED.shown += FEED_STEP;
-    renderFeed();
-    return true;
+    if (!FEED.on || FEED.busy || FEED.start || !FEED.batch) return false;
+    const n = feedLive().length, ready = n > FEED.shown;
+    if (ready) FEED.shown += FEED_STEP;
+    if (n - FEED.shown < FEED_STEP && !FEED.dry && !FEED.stuck) moreFeed();
+    if (ready) renderFeed();
+    return ready;
+  }
+  // Keeps going while the end of the grid is close to the screen.
+  function fillFeed() {
+    const f = FEED.ui.foot;
+    if (!f.offsetParent || PANIC.on || f.getBoundingClientRect().top > innerHeight + 900) return;
+    if (feedLive().length > FEED.shown || !(FEED.next || FEED.dry || FEED.stuck)) growFeed();
   }
 
   // The "Why it's here" part of the post info card.
@@ -613,10 +660,10 @@
     form.append(box, go);
     form.addEventListener('submit', (e) => { e.preventDefault(); location.href = box.value.trim() ? tagSearchUrl(box.value) : listUrl('', 0); });
 
-    const u = FEED.ui = { side: el('aside', 'flex_side_items rb-feed-side'), main: el('div', 'flex_content_main'), top: el('div', 'rb-feed-top'), grid: el('div', 'items rb-feed-grid'), foot: el('div', 'rb-feed-foot'), count: el('span', 'rb-feed-count') };
-    u.again = feedButton('rb-feed-ib', 'New batch', null, buildFeed);
+    const u = FEED.ui = { side: el('aside', 'flex_side_items rb-feed-side'), main: el('div', 'flex_content_main'), top: el('div', 'rb-feed-top'), grid: el('div', 'items rb-feed-grid'), foot: el('div', 'rb-feed-foot') };
+    u.again = feedButton('rb-feed-ib', 'Refresh', null, buildFeed);
     u.again.appendChild(iconNode('refresh', 13));
-    u.top.append(el('h1', 'rb-feed-h', 'For you'), u.count, u.again);
+    u.top.append(el('h1', 'rb-feed-h', 'For you'), u.again);
     buildFeedSide(u);
     const cols = el('div', 'flex_container');
     cols.append(u.side, u.main);
@@ -631,7 +678,7 @@
       clearTimeout(timers.get(e.target));
       if (e.isIntersecting) timers.set(e.target, setTimeout(() => { if (!document.hidden && !PANIC.on) markFeedSeen(e.target.id.slice(1)); }, 1000));
     }), { threshold: 0.6 });
-    new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) growFeed(); }, { rootMargin: '600px 0px' }).observe(u.foot);
+    new IntersectionObserver((list) => { if (list.some((e) => e.isIntersecting)) fillFeed(); }, { rootMargin: '900px 0px' }).observe(u.foot);
     document.addEventListener('rb-stars', () => renderFeed());
     document.addEventListener('pointerdown', (e) => {
       if (FEED.menu && !MOBILE && !e.target.closest('.rb-feed-menu')) { FEED.menu = null; renderFeed(); }
@@ -677,8 +724,6 @@ html.rb-site .rb-feed input.rb-feed-add::placeholder { color: var(--rb-text-4); 
 .rb-feed-more:hover { color: #fff !important; }
 .rb-feed-top { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 10px 0 14px; }
 .rb-feed-h { margin: 0; font: 700 26px/1.2 var(--rb-font); letter-spacing: -0.02em; color: #fff !important; }
-.rb-feed-count { font: 600 14px/1 var(--rb-font); color: var(--rb-accent); font-variant-numeric: tabular-nums; }
-.rb-feed-count:empty { display: none; }
 .rb-feed-ib {
   flex: none; width: 28px; height: 28px; padding: 0; box-sizing: border-box; border-radius: 50%; border: 1px solid var(--rb-line-glass-strong);
   background: rgba(16,16,19,.8); color: var(--rb-text-2); display: inline-grid; place-items: center; cursor: pointer; transition: color .15s, border-color .15s, opacity .15s;
@@ -687,7 +732,7 @@ html.rb-site .rb-feed input.rb-feed-add::placeholder { color: var(--rb-text-4); 
 .rb-feed-ib:disabled { opacity: .4; cursor: default; }
 .rb-feed-skel { aspect-ratio: 4 / 5; border-radius: 12px; background: var(--rb-bg-2); }
 /* Nearly every post here carries a starred tag, so the glow would say nothing. */
-.rb-feed .rb-thumb.rb-star-hit { animation: none; }
+.rb-feed .rb-thumb.rb-star-hit:not(.rb-feed-in) { animation: none; }
 .rb-why {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 28px 10px 10px;
   border: 0; border-radius: 0 0 12px 12px; background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff; font: 600 12px/1.3 var(--rb-font); text-align: left; pointer-events: none;
@@ -760,7 +805,6 @@ html.rb-mobile.rb-site .rb-feed input.rb-feed-add { height: 44px; font-size: 16p
 html.rb-mobile .rb-feed-more, html.rb-mobile .rb-feed-src, html.rb-mobile .rb-feed-chip, html.rb-mobile .rb-feed-pill { min-height: 44px; }
 html.rb-mobile .rb-feed-top { margin: 4px 4px 10px; gap: 8px; }
 html.rb-mobile .rb-feed-top .rb-feed-h { font-size: 20px; }
-html.rb-mobile .rb-feed-count { white-space: nowrap; }
 html.rb-mobile .rb-feed-top .rb-feed-ib, html.rb-mobile .rb-feed-menu .rb-feed-ib, html.rb-mobile .rb-feed-why .rb-feed-ib { width: 44px; height: 44px; }
 html.rb-mobile .rb-feed-skel { aspect-ratio: 3 / 4; }
 html.rb-mobile .rb-feed-start { margin: 28px 8px; }

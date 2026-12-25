@@ -199,7 +199,12 @@
   async function stepViewer(dir) {
     let n = VIEW.index + dir;
     if (n < 0) return;
-    if (n >= VIEW.items.length && VIEW.feed && growFeed()) VIEW.items = VIEW.items.concat(visibleItems().filter((t) => !VIEW.items.some((x) => x.id === t.id)));
+    if (n >= VIEW.items.length && VIEW.feed) {
+      if (!growFeed()) { await moreFeed(); growFeed(); }
+      if (!VIEW.open) return;
+      VIEW.items = VIEW.items.concat(visibleItems().filter((t) => !VIEW.items.some((x) => x.id === t.id)));
+      n = VIEW.index + dir;
+    }
     if (n >= VIEW.items.length) {
       const q = VIEW.query;
       if (!settings.infiniteViewer || !q || !q.hasMore || q.loading) return;
