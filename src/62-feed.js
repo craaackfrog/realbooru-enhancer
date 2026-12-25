@@ -9,10 +9,12 @@
   const FEED_SEEN = 'rb_feed_seen';     // post ids, oldest first
   const FEED_LESS = 'rb_feed_less';     // tags to keep out
   const FEED_OFF = 'rb_feed_off';       // source ids switched off
+  const FEED_ON = 'rb_feed_on';         // source ids you picked: in every batch
+  const FEED_ADD = 'rb_feed_add';       // searches you typed in as sources
   const FEED_MAX_AGE = 6 * 60 * 60 * 1000;
-  const FEED_SIZE = 60, FEED_STEP = 20;
-  const FEED_ICO = { con: 'constellation', star: 'star', fav: 'heart', new: 'compass' };
-  const FEED = { on: false, busy: false, failed: false, reading: false, batch: null, shown: FEED_STEP, menu: null, cells: new Map(), ui: null, got: new Set(), plan: [], popular: null };
+  const FEED_SIZE = 60, FEED_STEP = 20, FEED_AUTO = 7, FEED_IDLE = 8;
+  const FEED_ICO = { con: 'constellation', star: 'star', fav: 'heart', new: 'compass', add: 'search', pin: 'pin', old: 'search' };
+  const FEED = { on: false, busy: false, failed: false, reading: false, batch: null, shown: FEED_STEP, menu: null, cells: new Map(), ui: null, got: new Set(), loading: new Set(), more: false, hints: [], plan: [], popular: null };
   const feedNice = (t) => String(t).replace(/_/g, ' ');
 
   function isHomePage() {
@@ -59,11 +61,12 @@
   const feedTags = (it) => (it.f && it.f.length ? it.f : tagList(it.t)).filter((t) => !TASTE_SKIP.has(t));
 
   // Every source there is right now, best first within each kind.
+  // con: constellations, star: lone stars, fav: favorite tags, new: off your path, add/pin/old: typed, pinned and recent searches.
   function feedSources() {
     const counts = feedCounts(), N = FAVS.items.length || 1, less = new Set(feedList(FEED_LESS));
     const by = (a, b) => (counts.get(b) || 0) - (counts.get(a) || 0);
     const names = starNames(), links = starLinks().map((k) => k.split('|'));
-    const out = { con: [], star: [], fav: [], new: [] };
+    const out = { con: [], star: [], fav: [], new: [], add: [], pin: [], old: [] };
     const linked = new Set();
     constellations().forEach((g) => {
       g.forEach((t) => linked.add(t));
@@ -81,27 +84,40 @@
     out.star = stars.filter((t) => !linked.has(t) && !less.has(t)).sort(by).map((t) => one('star', t));
     const rest = [...counts].filter(([t]) => !starred.has(t) && !less.has(t)).sort((a, b) => b[1] - a[1]);
     // A tag on most of your favorites says nothing about you, so it is no use as a search.
-    const top = rest.filter(([, n]) => n >= 3 && n / N <= 0.6).slice(0, 10).map(([t]) => t);
+    const top = rest.filter(([, n]) => n >= 3 && n / N <= 0.6).slice(0, 40).map(([t]) => t);
     out.fav = top.map((t) => one('fav', t));
     const searched = new Set(getSearchHistory().flatMap(queryTokens));
     const far = rest.filter(([t, n]) => n >= 2 && n / N <= 0.15 && !top.includes(t) && !searched.has(t)).slice(0, 24).map(([t]) => t);
     if (far.length) out.new = [{ id: 'new', kind: 'new', tags: [], name: 'Off your path', qs: far, alt: '' }];
+    const taken = new Set([...out.star, ...out.fav].map((s) => s.alt));
+    const search = (kind, list) => {
+      out[kind] = list.map((q) => queryTokens(q).join(' ')).filter((q) => q && !less.has(q) && !taken.has(q) && taken.add(q))
+        .map((q) => ({ id: kind + ':' + q, kind, tags: queryTokens(q).filter((t) => t[0] !== '-'), name: feedNice(q), qs: [q], alt: q }));
+    };
+    search('add', feedList(FEED_ADD));
+    search('pin', getPins());
+    search('old', getSearchHistory().slice(0, 10));
     return out;
   }
 
-  // Up to seven sources and one wild card. The rest take their turn in later batches.
+  // The sources you picked, then others in turn up to seven, and one wild card.
   function planFeed(round) {
-    const all = feedSources(), off = new Set(feedList(FEED_OFF));
-    const turn = (list) => { const l = list.filter((s) => !off.has(s.id)); const k = l.length ? round % l.length : 0; return [...l.slice(k), ...l.slice(0, k)]; };
-    const con = turn(all.con), star = turn(all.star), fav = turn(all.fav);
+    const all = feedSources(), off = new Set(feedList(FEED_OFF)), on = new Set(feedList(FEED_ON));
+    const flat = Object.values(all).flat().filter((s) => !off.has(s.id));
+    const mine = flat.filter((s) => s.kind === 'add' || (on.has(s.id) && s.kind !== 'new')).slice(0, 20);
+    const turn = (list) => { const l = list.filter((s) => !off.has(s.id) && !mine.includes(s)); const k = l.length ? round % l.length : 0; return [...l.slice(k), ...l.slice(0, k)]; };
+    const con = turn(all.con), star = turn(all.star), fav = turn(all.fav.slice(0, 10));
     const pick = [...con.splice(0, 3), ...star.splice(0, 2), ...fav.splice(0, 2)];
-    pick.push(...[...con, ...star, ...fav].slice(0, 7 - pick.length));
-    const order = ['con', 'star', 'fav'];
-    pick.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
-    const plan = [...pick, ...turn(all.new)].map((s) => ({ id: s.id, kind: s.kind, name: s.name, tags: s.tags, alt: s.alt, q: s.qs.length ? s.qs[round % s.qs.length] : s.alt }));
-    // Switched-off sources stay on the list, so they can be switched on again.
-    const idle = [...all.con, ...all.star, ...all.fav, ...all.new].filter((s) => off.has(s.id)).map((s) => ({ id: s.id, kind: s.kind, name: s.name, tags: s.tags, idle: true }));
-    return [...plan, ...idle];
+    pick.push(...[...con, ...star, ...fav].slice(0, FEED_AUTO - pick.length));
+    const order = Object.keys(all);
+    const plan = [...mine, ...pick.slice(0, Math.max(0, FEED_AUTO - mine.length))].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+    return [...plan, ...flat.filter((s) => s.kind === 'new')].map((s) => feedPlan(s, round));
+  }
+  // The searches to try for a source, in order, until one has enough new posts.
+  function feedPlan(s, round) {
+    const n = s.qs.length, k = n ? round % n : 0;
+    const qs = s.kind === 'new' ? mapN(Math.min(3, n), (i) => s.qs[(round * 3 + i) % n]) : [n ? s.qs[k] : s.alt, s.alt];
+    return { id: s.id, kind: s.kind, name: s.name, tags: s.tags, qs: [...new Set(qs)] };
   }
 
   function parseFeedPage(html) {
@@ -144,54 +160,107 @@
   }
   function saveFeed() { GM_setValue(FEED_KEY, jstr(FEED.batch)); }
 
+  // The unseen posts of one source, by post id.
+  async function fetchFeedSource(s, deep) {
+    const less = feedList(FEED_LESS), mine = new Map();
+    const no = less.slice(0, 3).map((t) => ' -' + t).join('');
+    const take = (rows) => rows.forEach((r) => {
+      if (feedSeen().has(r.id) || isFav(r.id) || feedTags(r).some((t) => less.includes(t))) return;
+      mine.set(r.id, Object.assign(r, { s: s.id }));
+    });
+    let q = '', rows = [];
+    for (const x of s.qs) {
+      q = x + no;
+      rows = parseFeedPage(await fetchListPage(q, 0));
+      take(rows);
+      if (mine.size >= 8) return mine;
+    }
+    // Nothing much new on the first page: go one page further back than last time.
+    if (rows.length >= 40) {
+      const pid = deep[q] || 50;
+      const more = parseFeedPage(await fetchListPage(q, pid));
+      take(more);
+      if (more.length) deep[q] = pid + 50; else delete deep[q];
+    }
+    return mine;
+  }
+  const feedSrcRow = ({ id, kind, name, tags }) => ({ id, kind, name, tags });
+
   async function buildFeed() {
     if (FEED.busy) return;
     const old = FEED.batch;
     const round = old ? (old.round || 0) + 1 : 0;
     const deep = Object.assign({}, old && old.deep);
-    const src = planFeed(round), live = src.filter((s) => !s.idle);
-    const less = feedList(FEED_LESS), found = new Map();
+    const src = planFeed(round), found = new Map();
     Object.assign(FEED, { busy: true, failed: false, menu: null, plan: src, got: new Set() });
     renderFeed();
     let fails = 0;
-    const no = less.slice(0, 3).map((t) => ' -' + t).join('');
-    await feedPool(live, 3, async (s) => {
-      const mine = new Map();
-      const take = (rows) => rows.forEach((r) => {
-        if (feedSeen().has(r.id) || isFav(r.id) || feedTags(r).some((t) => less.includes(t))) return;
-        mine.set(r.id, r);
-      });
-      try {
-        let q = s.q + no;
-        let rows = parseFeedPage(await fetchListPage(q, 0));
-        if (rows.length < 8 && s.alt && s.alt !== q) { take(rows); q = s.alt; rows = parseFeedPage(await fetchListPage(q, 0)); }
-        take(rows);
-        // Nothing much new on the first page: go one page further back than last time.
-        if (mine.size < 8 && rows.length >= 40) {
-          const pid = deep[q] || 50;
-          const more = parseFeedPage(await fetchListPage(q, pid));
-          take(more);
-          if (more.length) deep[q] = pid + 50; else delete deep[q];
-        }
-      } catch (e) { fails++; }
-      mine.forEach((r, id) => { if (!found.has(id)) found.set(id, Object.assign(r, { s: s.id })); });
+    await feedPool(src, 3, async (s) => {
+      try { (await fetchFeedSource(s, deep)).forEach((r, id) => { if (!found.has(id)) found.set(id, r); }); } catch (e) { fails++; }
       FEED.got.add(s.id);
       paintFeedSide();
     });
     FEED.busy = false;
-    if (live.length && fails === live.length) {
+    if (src.length && fails === src.length) {
       FEED.failed = true;
       renderFeed();
       showToast('Could not reach Realbooru to build your feed.', 'error');
       return;
     }
-    const items = orderFeed([...found.values()], src).slice(0, FEED_SIZE);
-    FEED.batch = { at: Date.now(), round, full: false, deep, src: src.filter((s) => s.idle || items.some((it) => it.s === s.id)).map(({ id, kind, name, tags }) => ({ id, kind, name, tags })), items };
+    const items = orderFeed([...found.values()], src).slice(0, Math.max(FEED_SIZE, src.length * 8));
+    FEED.batch = { at: Date.now(), round, full: false, deep, src: src.map(feedSrcRow), items };
     FEED.shown = FEED_STEP;
     FEED.cells = new Map();
     saveFeed();
     renderFeed();
     readFeedTags();
+  }
+
+  // Puts a source into the feed now, with its posts first.
+  async function addFeedSource(s) {
+    const b = FEED.batch;
+    if (!b || FEED.busy || FEED.loading.has(s.id)) return;
+    const keep = (k, on) => { const l = feedList(k).filter((x) => x !== s.id); setFeedList(k, on ? [...l, s.id] : l); };
+    keep(FEED_OFF, false);
+    keep(FEED_ON, true);
+    if (feedLive().some((it) => it.s === s.id)) { renderFeed(); return; }
+    FEED.loading.add(s.id);
+    paintFeedSide();
+    try {
+      const got = await fetchFeedSource(feedPlan(s, b.round), b.deep);
+      if (FEED.batch !== b) return;
+      const have = new Set(b.items.map((it) => it.id));
+      const fresh = orderFeed([...got.values()].filter((r) => !have.has(r.id)), [s]).slice(0, 12);
+      if (!fresh.length) { showToast('Nothing new in ' + s.name + '.', 'neutral'); return; }
+      b.src = [...b.src.filter((x) => x.id !== s.id), feedSrcRow(s)];
+      b.items = [...fresh, ...b.items];
+      b.full = false;
+      FEED.shown += fresh.length;
+      FEED.menu = null;
+      saveFeed();
+      window.scrollTo({ top: 0 });
+      readFeedTags();
+    } catch (e) {
+      showToast('Could not reach Realbooru.', 'error');
+    } finally {
+      FEED.loading.delete(s.id);
+      renderFeed();
+    }
+  }
+  function dropFeedSource(s) {
+    setFeedList(FEED_ON, feedList(FEED_ON).filter((x) => x !== s.id));
+    if (s.kind === 'add') setFeedList(FEED_ADD, feedList(FEED_ADD).filter((q) => 'add:' + q !== s.id));
+    setFeedList(FEED_OFF, [...feedList(FEED_OFF).filter((x) => x !== s.id), s.id]);
+    FEED.menu = null;
+    renderFeed();
+  }
+  function typeFeedSource(text) {
+    const q = queryTokens(text.toLowerCase()).join(' ');
+    if (!q) return;
+    const find = () => Object.values(feedSources()).flat().find((s) => s.qs.length === 1 && s.qs[0] === q);
+    if (feedList(FEED_LESS).includes(q)) setFeedLess(q, false);
+    if (!find()) setFeedList(FEED_ADD, [...feedList(FEED_ADD), q]);
+    addFeedSource(find());
   }
 
   // Read the whole tag list of each post, then sort what is still below the fold by it.
@@ -212,7 +281,8 @@
       await new Promise((ok) => setTimeout(ok, 150));
     });
     FEED.reading = false;
-    if (FEED.batch !== b) { readFeedTags(); return; }
+    // A new batch or a new source came in meanwhile.
+    if (FEED.batch !== b || (streak < 5 && b.items.some((it) => !it.f))) { readFeedTags(); return; }
     if (streak < 5) {
       const fixed = new Set(feedLive().slice(0, FEED.shown));
       const head = b.items.filter((it) => fixed.has(it));
@@ -314,41 +384,86 @@
     FEED.ui.count.textContent = n ? n + ' new' : '';
   }
 
+  function feedSrcButton(s, cls, end, run) {
+    const b = feedButton('rb-feed-src' + cls, null, null, run);
+    b.append(iconNode(FEED_ICO[s.kind], 14), el('span', 'rb-feed-src-n', s.name), end);
+    return b;
+  }
+
   function paintFeedSide() {
-    const u = FEED.ui;
-    const off = new Set(feedList(FEED_OFF)), less = feedList(FEED_LESS), lessSet = new Set(less);
+    const u = FEED.ui, off = new Set(feedList(FEED_OFF)), less = feedList(FEED_LESS);
     const src = FEED.busy ? FEED.plan : FEED.batch ? FEED.batch.src : [];
-    const box = el('div', 'rb-feed-box');
-    box.appendChild(el('div', 'rb-taste-h', 'Made from'));
-    src.forEach((s) => {
-      const on = !off.has(s.id);
-      const b = feedButton('rb-feed-src' + (on ? '' : ' off') + (FEED.busy && on && !FEED.got.has(s.id) ? ' wait' : ''), null, null, () => {
-        if (FEED.busy) return;
-        const list = feedList(FEED_OFF).filter((x) => x !== s.id);
-        setFeedList(FEED_OFF, on ? [...list, s.id] : list);
-        FEED.menu = null;
-        renderFeed();
-      });
-      b.setAttribute('aria-pressed', String(on));
-      const n = FEED.batch && !FEED.busy ? FEED.batch.items.filter((it) => it.s === s.id && !it.h && !feedTags(it).some((t) => lessSet.has(t))).length : 0;
-      b.append(iconNode(FEED_ICO[s.kind], 14), el('span', 'rb-feed-src-n', s.name), el('span', 'rb-tcount', FEED.busy ? '' : String(n)));
-      box.appendChild(b);
-    });
-    const kids = src.length ? [box] : [];
-    if (less.length) {
-      const lb = el('div', 'rb-feed-box');
-      lb.appendChild(el('div', 'rb-taste-h', 'Less of'));
-      const row = el('div', 'rb-feed-chips');
-      less.forEach((t) => {
-        const b = feedButton('rb-feed-chip', 'Allow ' + feedNice(t) + ' again', feedNice(t), () => setFeedLess(t, false));
-        b.appendChild(iconNode('x', 11));
-        row.appendChild(b);
-      });
-      lb.appendChild(row);
-      kids.push(lb);
+    const count = new Map();
+    if (!FEED.busy) feedLive().forEach((it) => count.set(it.s, (count.get(it.s) || 0) + 1));
+    const on = src.filter((s) => FEED.busy || count.has(s.id));
+    u.made.replaceChildren(el('div', 'rb-taste-h', 'Made from'), ...on.map((s) => {
+      const b = feedSrcButton(s, FEED.busy && !FEED.got.has(s.id) ? ' wait' : '', el('span', 'rb-tcount', FEED.busy ? '' : String(count.get(s.id))), () => { if (!FEED.busy) dropFeedSource(s); });
+      b.setAttribute('aria-pressed', 'true');
+      return b;
+    }));
+    u.made.hidden = !on.length;
+
+    // Everything else that could go in. Typing filters it, and brings in the site's own tag suggestions.
+    const typed = u.input.value.trim().toLowerCase(), used = new Set(on.map((s) => s.id));
+    let idle = Object.values(feedSources()).flat().filter((s) => !used.has(s.id));
+    if (typed) {
+      idle = idle.filter((s) => s.name.toLowerCase().includes(feedNice(typed)));
+      const known = new Set([...idle, ...on].map((s) => s.name));
+      idle.push(...FEED.hints.filter((t) => !known.has(feedNice(t))).map((t) => ({ id: 'add:' + t, kind: 'add', name: feedNice(t), typed: t })));
     }
-    u.side.replaceChildren(...kids);
-    u.side.style.display = kids.length ? '' : 'none';
+    const show = FEED.more || typed ? idle : idle.slice(0, FEED_IDLE);
+    u.idle.replaceChildren(...show.map((s) => {
+      const b = feedSrcButton(s, ' idle' + (FEED.loading.has(s.id) ? ' wait' : ''), iconNode('plus', 13), () => {
+        if (FEED.busy) return;
+        if (typed) { u.input.value = ''; FEED.hints = []; }
+        if (s.typed) typeFeedSource(s.typed); else addFeedSource(s);
+        paintFeedSide();
+      });
+      b.setAttribute('aria-pressed', 'false');
+      return b;
+    }));
+    if (!typed && idle.length > FEED_IDLE) {
+      u.idle.appendChild(feedButton('rb-feed-more', null, FEED.more ? 'Show less' : 'Show all ' + idle.length, () => { FEED.more = !FEED.more; paintFeedSide(); }));
+    }
+
+    const row = el('div', 'rb-feed-chips');
+    less.forEach((t) => {
+      const b = feedButton('rb-feed-chip', 'Allow ' + feedNice(t) + ' again', feedNice(t), () => setFeedLess(t, false));
+      b.appendChild(iconNode('x', 11));
+      row.appendChild(b);
+    });
+    u.less.replaceChildren(el('div', 'rb-taste-h', 'Less of'), row);
+    u.less.hidden = !less.length;
+    u.side.style.display = FEED.batch || FEED.busy ? '' : 'none';
+  }
+
+  function buildFeedSide(u) {
+    ['made', 'pick', 'less'].forEach((k) => { u[k] = el('div', 'rb-feed-box'); });
+    u.idle = el('div');
+    u.input = el('input', 'rb-feed-add');
+    Object.assign(u.input, { type: 'text', placeholder: 'Any tag…', autocomplete: 'off', spellcheck: false });
+    u.input.setAttribute('aria-label', 'Add any tag as a source');
+    let timer = 0;
+    u.input.addEventListener('input', () => {
+      const term = u.input.value.trim().toLowerCase();
+      clearTimeout(timer);
+      FEED.hints = [];
+      paintFeedSide();
+      if (term.length < 2 || /\s/.test(term)) return;
+      timer = setTimeout(() => fetchSuggest(term).then((list) => { if (u.input.value.trim().toLowerCase() === term) { FEED.hints = list; paintFeedSide(); } }).catch(() => {}), 250);
+    });
+    u.input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || FEED.busy || !u.input.value.trim()) return;
+      e.preventDefault();
+      clearTimeout(timer);
+      const text = u.input.value;
+      u.input.value = '';
+      FEED.hints = [];
+      typeFeedSource(text);
+      paintFeedSide();
+    });
+    u.pick.append(el('div', 'rb-taste-h', 'Add more'), u.input, u.idle);
+    u.side.append(u.made, u.pick, u.less);
   }
 
   function feedNote(title, ...buttons) {
@@ -358,12 +473,6 @@
     n.append(el('div', 'rb-feed-note-t', title), row);
     return n;
   }
-  function feedLatest() {
-    const a = el('a', 'rb-feed-pill', 'Latest');
-    a.href = listUrl('', 0);
-    return a;
-  }
-
   // No stars and no favorites to read: offer the most used tags of the newest posts.
   function renderFeedStart() {
     const u = FEED.ui, stars = new Set(starTags()), left = Math.max(0, 3 - stars.size);
@@ -409,7 +518,7 @@
     }
     if (FEED.failed && !FEED.batch) {
       u.grid.replaceChildren();
-      u.foot.replaceChildren(feedNote('Realbooru did not answer.', feedButton('rb-feed-pill main', null, 'Try again', buildFeed), feedLatest()));
+      u.foot.replaceChildren(feedNote('Realbooru did not answer.', feedButton('rb-feed-pill main', null, 'Try again', buildFeed)));
       return;
     }
     const live = feedLive(), show = live.slice(0, FEED.shown);
@@ -435,9 +544,9 @@
     }
     const fresh = () => feedButton('rb-feed-pill main', null, 'New batch', () => { buildFeed(); window.scrollTo({ top: 0 }); });
     if (live.length > show.length) u.foot.replaceChildren();
-    else if (live.length) u.foot.replaceChildren(feedNote("That's all of it. Go outside.", fresh(), feedLatest()));
-    else if (FEED.batch.items.length) u.foot.replaceChildren(feedNote('You ruled out everything. Impressive.', fresh(), feedLatest()));
-    else u.foot.replaceChildren(feedNote("You've seen it all. Literally.", feedButton('rb-feed-pill main', null, 'Check again', buildFeed), feedLatest()));
+    else if (live.length) u.foot.replaceChildren(feedNote("That's all of it. Go outside.", fresh()));
+    else if (FEED.batch.items.length) u.foot.replaceChildren(feedNote('You ruled out everything. Impressive.', fresh()));
+    else u.foot.replaceChildren(feedNote("You've seen it all. Literally.", feedButton('rb-feed-pill main', null, 'Check again', buildFeed)));
   }
 
   // Shows the next posts of the batch. Returns false when there are none left.
@@ -507,13 +616,8 @@
     const u = FEED.ui = { side: el('aside', 'flex_side_items rb-feed-side'), main: el('div', 'flex_content_main'), top: el('div', 'rb-feed-top'), grid: el('div', 'items rb-feed-grid'), foot: el('div', 'rb-feed-foot'), count: el('span', 'rb-feed-count') };
     u.again = feedButton('rb-feed-ib', 'New batch', null, buildFeed);
     u.again.appendChild(iconNode('refresh', 13));
-    const seg = el('div', 'rb-feed-seg');
-    const latest = feedLatest();
-    latest.className = '';
-    const here = el('span', 'on', 'For you');
-    here.setAttribute('aria-current', 'page');
-    seg.append(here, latest);
-    u.top.append(el('h1', 'rb-feed-h', 'For you'), u.count, u.again, el('span', 'rb-hspacer'), seg);
+    u.top.append(el('h1', 'rb-feed-h', 'For you'), u.count, u.again);
+    buildFeedSide(u);
     const cols = el('div', 'flex_container');
     cols.append(u.side, u.main);
     const tos = el('a', 'rb-feed-tos', 'Terms of Service');
@@ -555,14 +659,24 @@ html.rb-site .rb-feed .rb-feed-side { padding: 14px 8px 8px; }
   background: transparent; color: var(--rb-text-1); font: 500 13px/1 var(--rb-font); text-align: left; cursor: pointer; transition: background .15s, color .15s;
 }
 .rb-feed-src:hover { background: rgba(255,255,255,.05); }
-.rb-feed-src svg { flex: none; color: var(--rb-accent); transition: color .15s; }
+.rb-feed-src svg { flex: none; color: var(--rb-accent) !important; transition: color .15s; } /* !important: the site colours headings and buttons itself */
 .rb-feed-src-n { flex: 1; min-width: 0; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rb-feed-src.off { color: var(--rb-text-4); }
-.rb-feed-src.off .rb-feed-src-n { text-decoration: line-through; }
-.rb-feed-src.off svg, .rb-feed-src.wait svg { color: var(--rb-text-4); }
-.rb-feed-src.wait { color: var(--rb-text-3); }
+.rb-feed-src.idle { color: var(--rb-text-3) !important; }
+.rb-feed-src.idle svg, .rb-feed-src.wait svg { color: var(--rb-text-4) !important; }
+.rb-feed-src.idle:hover { color: #fff !important; }
+.rb-feed-src.idle:hover svg { color: var(--rb-accent) !important; }
+.rb-feed-src.wait { opacity: .6; }
+.rb-feed-box[hidden] { display: none; }
+html.rb-site .rb-feed input.rb-feed-add {
+  display: block; width: calc(100% - 16px); height: 34px; margin: 4px 8px 6px; padding: 0 14px; box-sizing: border-box; border-radius: 999px;
+  border: 1px solid var(--rb-line-3); background: var(--rb-bg-2); color: #fff !important; font: 500 13px/1 var(--rb-font); outline: 0;
+}
+html.rb-site .rb-feed input.rb-feed-add:focus { border-color: var(--rb-accent); }
+html.rb-site .rb-feed input.rb-feed-add::placeholder { color: var(--rb-text-4); }
+.rb-feed-more { width: 100%; height: 32px; border: 0; background: transparent; color: var(--rb-text-3) !important; font: 600 12px/1 var(--rb-font); cursor: pointer; }
+.rb-feed-more:hover { color: #fff !important; }
 .rb-feed-top { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 10px 0 14px; }
-.rb-feed-h { margin: 0; font: 700 26px/1.2 var(--rb-font); letter-spacing: -0.02em; color: #fff; }
+.rb-feed-h { margin: 0; font: 700 26px/1.2 var(--rb-font); letter-spacing: -0.02em; color: #fff !important; }
 .rb-feed-count { font: 600 14px/1 var(--rb-font); color: var(--rb-accent); font-variant-numeric: tabular-nums; }
 .rb-feed-count:empty { display: none; }
 .rb-feed-ib {
@@ -571,10 +685,6 @@ html.rb-site .rb-feed .rb-feed-side { padding: 14px 8px 8px; }
 }
 .rb-feed-ib:hover { border-color: var(--rb-accent); color: #fff; }
 .rb-feed-ib:disabled { opacity: .4; cursor: default; }
-.rb-feed-seg { display: grid; grid-template-columns: repeat(2, 84px); padding: 3px; border-radius: 999px; background: var(--rb-bg-2); border: 1px solid var(--rb-line-2); }
-.rb-feed-seg > * { display: grid; place-items: center; height: 28px; border-radius: 999px; border: 1px solid transparent; font: 600 12px/1 var(--rb-font); color: var(--rb-text-3) !important; text-decoration: none; }
-.rb-feed-seg > a:hover { color: #fff !important; }
-.rb-feed-seg > .on { color: #fff !important; background: color-mix(in srgb, var(--rb-accent) 22%, transparent); border-color: color-mix(in srgb, var(--rb-accent) 60%, transparent); }
 .rb-feed-skel { aspect-ratio: 4 / 5; border-radius: 12px; background: var(--rb-bg-2); }
 /* Nearly every post here carries a starred tag, so the glow would say nothing. */
 .rb-feed .rb-thumb.rb-star-hit { animation: none; }
@@ -646,13 +756,12 @@ html.rb-mobile.rb-site .rb-feed .rb-feed-side {
 }
 html.rb-mobile.rb-site .rb-feed .rb-feed-side[style*="none"] { display: none !important; }
 html.rb-mobile.rb-site .rb-feed .items { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
-html.rb-mobile .rb-feed-src, html.rb-mobile .rb-feed-chip, html.rb-mobile .rb-feed-pill { min-height: 44px; }
+html.rb-mobile.rb-site .rb-feed input.rb-feed-add { height: 44px; font-size: 16px; }
+html.rb-mobile .rb-feed-more, html.rb-mobile .rb-feed-src, html.rb-mobile .rb-feed-chip, html.rb-mobile .rb-feed-pill { min-height: 44px; }
 html.rb-mobile .rb-feed-top { margin: 4px 4px 10px; gap: 8px; }
-html.rb-mobile .rb-feed-top .rb-feed-h { display: none; } /* the switch beside it says the same */
+html.rb-mobile .rb-feed-top .rb-feed-h { font-size: 20px; }
 html.rb-mobile .rb-feed-count { white-space: nowrap; }
 html.rb-mobile .rb-feed-top .rb-feed-ib, html.rb-mobile .rb-feed-menu .rb-feed-ib, html.rb-mobile .rb-feed-why .rb-feed-ib { width: 44px; height: 44px; }
-html.rb-mobile .rb-feed-seg { grid-template-columns: repeat(2, 68px); }
-html.rb-mobile .rb-feed-seg > * { height: 36px; }
 html.rb-mobile .rb-feed-skel { aspect-ratio: 3 / 4; }
 html.rb-mobile .rb-feed-start { margin: 28px 8px; }
 html.rb-mobile .rb-why { pointer-events: auto; min-height: 52px; cursor: pointer; }

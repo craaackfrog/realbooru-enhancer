@@ -8,7 +8,7 @@ let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log(
 const COLORS = ['orange', 'blue', 'violet', 'green', 'pink', 'yellow'], MORE = ['glow', 'soft_light', 'portrait', 'poster', 'minimal', 'studio', 'grain', 'abstract', 'dusk'];
 const POSTS = Array.from({ length: 480 }, (_, i) => ({ id: 5000 - i, t: [...new Set([COLORS[i % 6], COLORS[(i * 5 + 1) % 6], MORE[i % 9], MORE[(i * 7 + 3) % 9], MORE[(i * 4 + (i / 9 | 0)) % 9], i % 11 ? 'gradient' : 'webm'])] }));
 const byId = new Map(POSTS.map((p) => [String(p.id), p]));
-const page = (b) => `<!doctype html><html><head><title>Realbooru</title></head><body>${b}</body></html>`;
+const page = (b) => `<!doctype html><html><head><title>Realbooru</title><style>h1{color:#0fa0d8}button,button svg{color:#dedece}</style></head><body>${b}</body></html>`;
 const HOME = page('<div id="header"></div><div id="static-index"><h1><a href="/">Realbooru</a></h1><div id="links"><a href="index.php?page=post&s=list">Posts</a></div><form action="index.php?page=search" method="post"><input name="tags"><input type="submit" value="Search"></form>Serving 874,175 posts</div>loose text');
 const list = (q) => {
   const w = (q.get('tags') || '').split(' ').filter((t) => t && t !== 'all'), pid = +q.get('pid') || 0;
@@ -38,6 +38,7 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
       if (u.hostname !== 'realbooru.com') return r.abort();
       if (u.pathname.startsWith('/art/')) return r.fulfill({ contentType: 'image/svg+xml', body: art(parseInt(u.pathname.slice(5), 10)) });
       if (!q.get('page') && /^\/(index\.php)?$/.test(u.pathname)) return r.fulfill({ contentType: 'text/html', body: HOME });
+      if (q.get('page') === 'autocomplete') return r.fulfill({ contentType: 'application/json', body: JSON.stringify([...COLORS, ...MORE].filter((t) => t.startsWith(q.get('term')))) });
       if (q.get('page') !== 'post') return r.fulfill({ status: 404, body: '' });
       p.hits.push(q.get('s') + ' ' + (q.get('id') || q.get('tags') || '') + (q.get('pid') ? ' @' + q.get('pid') : ''));
       if (p.down) return r.abort();
@@ -95,6 +96,17 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   const src = d.locator('.rb-feed-src', { hasText: 'Embers' }); await src.click();
   ok(await src.getAttribute('aria-pressed') === 'false' && !(await d.locator('.rb-why', { hasText: 'Embers' }).count()), 'a source switches off');
   await src.click(); ok(await d.locator('.rb-why', { hasText: 'Embers' }).count() > 0, 'and on again');
+  let listed = d.hits.filter((h) => h.startsWith('list')).length;
+  const more = d.locator('.rb-feed-more'); if (await more.count()) await more.click(); await d.shot('sources');
+  const idle = d.locator('.rb-feed-src.idle').filter({ hasText: /soft light|poster|minimal|grain|abstract/ }).first(), name = await idle.locator('.rb-feed-src-n').textContent();
+  await idle.click(); await d.waitForTimeout(700);
+  ok(await d.locator('.rb-why').first().innerText() === name && d.hits.filter((h) => h.startsWith('list')).length - listed <= 2, 'adding a source puts ' + name + ' first');
+  await d.locator('.rb-feed-add').click(); await d.keyboard.type('pin', { delay: 40 }); await d.waitForTimeout(600); await d.shot('typing');
+  ok(await d.locator('.rb-feed-src.idle', { hasText: 'pink' }).count() > 0 && await d.evaluate(() => document.activeElement.className) === 'rb-feed-add', 'typing suggests tags and keeps the cursor');
+  await d.keyboard.press('Control+A'); await d.keyboard.type('green poster'); await d.keyboard.press('Enter'); await d.waitForTimeout(700);
+  ok(await d.locator('.rb-why').first().innerText() === 'green poster' && (await d.ids()).slice(0, 3).every((id) => ['green', 'poster'].every((t) => byId.get(id).t.includes(t))), 'a typed search becomes a source');
+  await d.shot('added'); const all = await d.full(); ok(all.full && all.items.every((i) => i.f), 'added posts get their full tags too');
+  await d.locator('.rb-feed-src:not(.idle)', { hasText: 'green poster' }).click(); ok(!(await d.gm('rb_feed_add')).length && !(await d.locator('.rb-why', { hasText: 'green poster' }).count()), 'and goes away again');
   // viewer
   const box = await d.locator('.rb-feed-grid .thumb').first().boundingBox();
   await d.mouse.move(box.x + 60, box.y + 80); await d.mouse.down(); await d.waitForTimeout(650); await d.mouse.up(); await d.waitForTimeout(500);
@@ -113,12 +125,13 @@ const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
   const seen = await d.gm('rb_feed_seen'); ok(seen.length >= 10, seen.length + ' posts marked as seen');
   await d.getByRole('button', { name: 'New batch' }).last().click(); await d.waitForSelector('.rb-feed-grid .thumb'); await d.waitForTimeout(300);
   ok(!(await d.gm('rb_feed')).items.some((i) => seen.includes(i.id)), 'a new batch has nothing you have seen');
+  ok((await d.gm('rb_feed')).src.some((s) => s.name === name), 'a source you added stays for the next batch');
   // the site's errors
   await d.waitForTimeout(200); d.down = true; const kept = await d.ids(); await d.locator('.rb-feed-top .rb-feed-ib').click(); await d.waitForTimeout(800);
   ok(JSON.stringify(await d.ids()) === JSON.stringify(kept), 'a failed refresh keeps the old batch'); d.down = false;
   // search box and Latest
   await d.locator('.rb-feed .searchBox').click(); await d.keyboard.type('blue glow'); await d.keyboard.press('Enter'); await d.waitForURL(/tags=blue/); ok(true, 'the search box searches');
-  await d.goto('https://realbooru.com/'); await d.locator('.rb-feed-seg a').click(); await d.waitForURL(/s=list/); ok(!(await d.locator('.rb-feed').count()), 'Latest is the plain post list');
+  ok(!(await d.locator('.rb-feed').count()), 'and the post list stays plain');
   ok(!d.errs.length, 'no errors on the way ' + (d.errs[0] || ''));
   };
 

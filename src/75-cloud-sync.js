@@ -7,7 +7,7 @@
   const CLOUD_CODE = 'rb_sync_code';
   const CLOUD_META = 'rb_sync_meta';   // { e: { store: { entry: [time, value] or [time] when removed } } }
   const CLOUD_STATE = 'rb_sync_state'; // { rev, at, dirty, pending }
-  const CLOUD_LISTS = ['rb_star_tags', 'rb_star_links', 'rb_star_cuts', 'rb_search_pins', 'rb_feed_less', 'rb_feed_off'];
+  const CLOUD_LISTS = ['rb_star_tags', 'rb_star_links', 'rb_star_cuts', 'rb_search_pins', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
   const CLOUD_MAPS = ['rb_star_names', 'rb_star_pos', INS_OFF_KEY];
   const CLOUD_FONTS = 'rb_custom_fonts';
   const CLOUD_MOBILE_ONLY = ['keyboardNav', 'shakePreview', 'drawerEnabled']; // forced off in memory on phones
