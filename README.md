@@ -1,6 +1,6 @@
 # Realbooru Enhancer
 
-An opinionated and, arguably, rather bloated userscript for browsing Realbooru. It adds a full-size viewer, keyboard navigation, a command palette, infinite scroll, a phone layout and optional encrypted sync between your browsers.
+An opinionated and, arguably, rather bloated userscript for browsing Realbooru. It adds a personal feed, a full-size viewer, keyboard navigation, a command palette, infinite scroll, a phone layout and optional encrypted sync between your browsers.
 
 Realbooru is an adult site. This script is for adults only, and it is not affiliated with Realbooru.
 
@@ -18,6 +18,20 @@ Realbooru is an adult site. This script is for adults only, and it is not affili
 Tampermonkey checks the same address for updates.
 
 ## What it does
+
+### Personal feed
+
+The bare home page, `realbooru.com/`, becomes an endless feed made from your starred tags, constellations and favorites. Each post says which of them put it there, and posts you have already seen stay out of the next batch.
+
+The minus on a thumbnail keeps one of its tags out of the feed. In the sidebar you can switch sources off, or add any tag as a new one.
+
+<img src="docs/media/feed.webp" alt="Clip: a tag is ruled out from a thumbnail, a new source is added in the sidebar, and the feed keeps loading while scrolling" width="100%">
+
+In the viewer, <kbd>O</kbd> shows why a post is there and how often you favorite each of its tags.
+
+<img src="docs/media/why.webp" alt="The viewer with the post info open, listing the tags that put the post in the feed" width="100%">
+
+To get the site's own home page back, turn off **Personal feed** in Settings.
 
 ### Viewer
 
@@ -106,6 +120,7 @@ Phones and tablets get a touch layout automatically, in any mobile browser that 
 <img src="docs/media/phone.webp" alt="Three phone screens: the post grid, the viewer and the command palette" width="100%">
 
 - Tap a thumbnail to open the viewer. Swipe left or right to browse, and down to close.
+- In the feed, tap the label on a thumbnail to rule out a tag.
 - The palette opens from the header.
 - On the upload form, the drawer also opens from the header.
 
@@ -113,13 +128,13 @@ If the wrong layout loads, add `?rbmobile=1` (touch) or `?rbmobile=0` (desktop) 
 
 ## Settings and backup
 
-Open the palette and choose **Settings**. Sounds, insult toasts, the panic key, the drawer and the site redesign can each be turned off there.
+Open the palette and choose **Settings**. Sounds, insult toasts, the panic key, the drawer, the personal feed and the site redesign can each be turned off there.
 
 **Info & backup**, also in the palette, saves your data to a file and loads it back.
 
 ## Sync between browsers (optional)
 
-Sync covers settings, starred tags, constellations, pinned searches, dismissed insights and custom fonts. It runs on your own Cloudflare Worker. Your data is encrypted in the browser first, so the Worker only stores text it cannot read.
+Sync covers settings, starred tags, constellations, pinned searches, dismissed insights, custom fonts and your feed's sources and ruled-out tags. It runs on your own Cloudflare Worker. Your data is encrypted in the browser first, so the Worker only stores text it cannot read.
 
 1. In Cloudflare, create a Worker and replace its code with [`worker/sync-worker.js`](worker/sync-worker.js).
 2. Create a KV namespace and [bind it to the Worker](https://developers.cloudflare.com/kv/concepts/kv-bindings/) with the variable name `SYNC`.
@@ -138,7 +153,7 @@ Treat the sync code like a password: anyone who has it can read your synced data
 | `src/` | The script, split by area. Files are joined in name order. |
 | `dist/` | The built script. Do not edit it by hand. |
 | `worker/` | The Cloudflare Worker for sync. |
-| `tests/` | Sync and interface tests. |
+| `tests/` | Sync, interface and feed tests. |
 | `docs/media/` | Pictures and clips for this page. |
 
 You need Python 3 and Node.js. Set up the tests once with `npm install` and `npx playwright install chromium`.
