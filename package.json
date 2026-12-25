@@ -1,0 +1,11 @@
+{
+  "name": "realbooru-enhancer",
+  "private": true,
+  "scripts": {
+    "build": "python3 build.py",
+    "test": "python3 build.py && node tests/sync.test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
