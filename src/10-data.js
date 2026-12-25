@@ -415,93 +415,33 @@
     beatStop = setTimeout(stopHeartbeat, settings.devToastMs);
   }
 
-  /* ---------- Dark Souls insults: a sword leaving its scabbard in a stone hall (synthesized) ---------- */
-  let soulsOut = null;
-  let hallImpulse = null;
+  /* ---------- Dark Souls insults: a sword being drawn ---------- */
+  let swordBuffer = null; // promise of the decoded sound
+  let swordNode = null;
+  let swordToken = 0;
 
   function stopSoulsSound() {
-    if (!soulsOut) return;
-    soulsOut.gain.cancelScheduledValues(0);
-    soulsOut.gain.setValueAtTime(0, soulsOut.context.currentTime);
-    soulsOut.disconnect();
-    soulsOut = null;
+    swordToken++;
+    if (!swordNode) return;
+    swordNode.disconnect();
+    swordNode = null;
   }
 
-  // Hall echo: 0.7 s of fading noise.
-  function hallReverb(ctx) {
-    if (!hallImpulse) {
-      const n = Math.floor(ctx.sampleRate * 0.7);
-      hallImpulse = ctx.createBuffer(2, n, ctx.sampleRate);
-      for (let c = 0; c < 2; c++) {
-        const d = hallImpulse.getChannelData(c);
-        for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3);
-      }
-    }
-    const conv = ctx.createConvolver();
-    conv.buffer = hallImpulse;
-    return conv;
-  }
-
-  function playSoulsSound() {
+  async function playSoulsSound() {
     stopSoulsSound();
     if (!settings.heartbeatSound) return;
     const ctx = audioCtx();
     if (!ctx) return;
-    const t0 = ctx.currentTime + 0.02;
-    const free = t0 + 0.3; // the tip leaves the scabbard
-    const out = soulsOut = ctx.createGain();
-    out.gain.value = 0.5;
-    out.connect(ctx.destination);
-    const mix = ctx.createGain();
-    const wet = ctx.createGain();
-    const hall = hallReverb(ctx);
-    wet.gain.value = 0.25;
-    mix.connect(out);
-    mix.connect(hall);
-    hall.connect(wet);
-    wet.connect(out);
-
-    // Scrape: hiss that climbs in pitch and level as the blade speeds up, then stops short.
-    const n = Math.floor(ctx.sampleRate * 0.55);
-    const hiss = ctx.createBuffer(1, n, ctx.sampleRate);
-    const d = hiss.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const scrape = ctx.createGain();
-    scrape.gain.setValueAtTime(0.0001, t0);
-    scrape.gain.exponentialRampToValueAtTime(0.3, t0 + 0.04);
-    scrape.gain.exponentialRampToValueAtTime(1.6, free);
-    scrape.gain.exponentialRampToValueAtTime(0.0001, free + 0.2);
-    // Steel grating on the scabbard's mouth: a fast flutter that speeds up.
-    const grate = ctx.createGain();
-    const flutter = ctx.createOscillator();
-    const depth = ctx.createGain();
-    grate.gain.value = 0.7;
-    depth.gain.value = 0.3;
-    flutter.type = 'triangle';
-    flutter.frequency.setValueAtTime(35, t0);
-    flutter.frequency.exponentialRampToValueAtTime(95, free);
-    flutter.connect(depth);
-    depth.connect(grate.gain);
-    grate.connect(scrape);
-    scrape.connect(mix);
-    // [from Hz, to Hz, Q, level]: two sweeping bands of hiss, then the blade's own dull, quickly damped tones.
-    [[700, 2300, 1.4, 1], [1700, 4600, 2.5, 0.45], [430, 430, 30, 2.6], [790, 790, 36, 2.4], [1330, 1330, 45, 2], [2270, 2270, 60, 1.6]].forEach(([from, to, q, g]) => {
-      const src = ctx.createBufferSource();
-      const band = ctx.createBiquadFilter();
-      const a = ctx.createGain();
-      src.buffer = hiss;
-      band.type = 'bandpass';
-      band.Q.value = q;
-      band.frequency.setValueAtTime(from, t0);
-      band.frequency.exponentialRampToValueAtTime(to, free);
-      a.gain.value = g;
-      src.connect(band);
-      band.connect(a);
-      a.connect(grate);
-      src.start(t0);
-    });
-    flutter.start(t0);
-    flutter.stop(t0 + 0.55);
+    const token = swordToken;
+    try {
+      if (!swordBuffer) swordBuffer = ctx.decodeAudioData(Uint8Array.from(atob(SWORD_MP3), (c) => c.charCodeAt(0)).buffer);
+      const buffer = await swordBuffer;
+      if (token !== swordToken) return; // stopped or replaced while decoding
+      swordNode = ctx.createBufferSource();
+      swordNode.buffer = buffer;
+      swordNode.connect(ctx.destination);
+      swordNode.start();
+    } catch (e) { /* sound is optional */ }
   }
 
   // Every insult goes through here so the sound always comes with it.
