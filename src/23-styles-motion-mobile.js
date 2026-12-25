@@ -358,6 +358,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-souls-text::before, @M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
 @M .rb-content-wrapper { transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)) scale(var(--rb-s, .97)); transition: transform calc(450ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-modal.open .rb-content-wrapper { transform: none; }
+@M .rb-modal.rb-from-mini .rb-counter, @M .rb-modal.rb-from-mini:not(.rb-covered) .rb-btn-stack { animation: rb-fadein .25s ease backwards; }
 @M .rb-slide-r { animation: rb-slr calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-slide-l { animation: rb-sll calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-content-wrapper.rb-wait::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--rb-accent); pointer-events: none; animation: rb-whirl .8s linear infinite, rb-fadein .25s ease .3s backwards; }

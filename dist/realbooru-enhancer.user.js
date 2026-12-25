@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.58.2
+// @version      1.58.3
 // @description  Full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.58.2';
+  const VERSION = '1.58.3';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1083,6 +1083,8 @@ html.rb-no-badges .rb-badge { display: none !important; }
 html.rb-viewing #rb-pal-backdrop, html.rb-viewing .rb-shake-layer {
   background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+.rb-modal.rb-handoff, .rb-modal.rb-handoff .rb-content-wrapper { transition: none !important; }
+.rb-modal.rb-covered .rb-content-wrapper { visibility: hidden; }
 .rb-expanded {
   display: block; max-width: 90vw; max-height: 90vh; object-fit: contain;
   border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65);
@@ -1785,6 +1787,11 @@ html.rb-site .rb-thumb:hover::before { opacity: 1; }
   opacity: 0; transition: opacity .28s var(--rb-ease);
 }
 .rb-shake-layer.on { opacity: 1; }
+/* Launching: end on the Viewer's exact look, so swapping one for the other is invisible. */
+.rb-shake-layer.is-launch {
+  background: rgba(0,0,0,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  transition: opacity .28s var(--rb-ease), background .28s, backdrop-filter .28s, -webkit-backdrop-filter .28s;
+}
 .rb-shake-hq { opacity: 0; transition: opacity .25s ease; z-index: 1; }
 .rb-shake-hq.on { opacity: 1; }
 html.rb-debug-blur .rb-shake-mini img, html.rb-debug-blur .rb-shake-mini video { filter: blur(var(--rb-debug-blur)) !important; }
@@ -1807,7 +1814,11 @@ html.rb-debug-blur .rb-shake-mini img, html.rb-debug-blur .rb-shake-mini video {
 html.rb-reduce-motion .rb-shake-mini { transition: none; }
 .rb-shake-mini.is-open { border-radius: 16px; }
 .rb-shake-mini.is-closing { pointer-events: none; }
-.rb-shake-mini.is-launch { border-radius: 8px; pointer-events: none; transition-duration: .3s, .3s, .3s, .3s, .3s, .18s, .3s; }
+.rb-shake-mini.is-launch {
+  z-index: var(--rb-z-top); border-radius: 16px; border: 0; background: transparent; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65);
+}
+.rb-shake-mini.is-launch { transform: none !important; } /* the button is still held: no :active squeeze */
 .rb-shake-mini.is-launch .rb-shake-close { opacity: 0; }
 .rb-shake-mini.is-open:active { transform: scale(.985); }
 .rb-shake-mini img, .rb-shake-mini video {
@@ -2516,6 +2527,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-souls-text::before, @M .rb-souls-text::after { animation: rb-souls-glow calc(2400ms * var(--rb-mo)) ease-out .25s both; }
 @M .rb-content-wrapper { transform: translate(var(--rb-dx, 0px), var(--rb-dy, 0px)) scale(var(--rb-s, .97)); transition: transform calc(450ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-modal.open .rb-content-wrapper { transform: none; }
+@M .rb-modal.rb-from-mini .rb-counter, @M .rb-modal.rb-from-mini:not(.rb-covered) .rb-btn-stack { animation: rb-fadein .25s ease backwards; }
 @M .rb-slide-r { animation: rb-slr calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-slide-l { animation: rb-sll calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-content-wrapper.rb-wait::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--rb-accent); pointer-events: none; animation: rb-whirl .8s linear infinite, rb-fadein .25s ease .3s backwards; }
@@ -2705,6 +2717,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   const VIEW = {
     open: false,
     pending: null, // a video that is still loading, not yet shown
+    cover: null, // the launched mini, on top until the Viewer shows the same media
     items: [],
     index: 0,
     token: 0,
@@ -2945,12 +2958,23 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       if (!VIEW.open || token !== VIEW.token) { killMedia(node); return; }
       VIEW.pending = null;
       VIEW.stage.classList.remove('rb-wait');
-      node.classList.add('rb-sharpen');
+      const covered = VIEW.cover && VIEW.cover.hq;
+      if (!covered) node.classList.add('rb-sharpen'); // the mini already showed it sharp
       setMedia(node);
+      if (covered) uncover();
     };
     tm = setTimeout(show, 15000);
     const src = isVideo ? node.querySelector('video') : node;
     if (!src) { show(); return; }
+    if (VIEW.cover && VIEW.cover.hq) {
+      // The swap must be invisible: wait for a decoded image, or for the video to reach the mini's moment.
+      if (isVideo) {
+        const ready = () => { if (!src.seeking && src.readyState >= 2) show(); };
+        ['loadeddata', 'seeked', 'canplay'].forEach((ev) => src.addEventListener(ev, ready));
+        src.addEventListener('error', show, { once: true });
+      } else src.decode().then(show, show);
+      return;
+    }
     if (isVideo) {
       src.addEventListener('loadeddata', show, { once: true });
       src.addEventListener('error', show, { once: true });
@@ -2959,6 +2983,24 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       src.addEventListener('load', show, { once: true });
       src.addEventListener('error', show, { once: true });
     }
+  }
+
+  function dropCover(fade) {
+    const c = VIEW.cover;
+    if (!c) return;
+    VIEW.cover = null;
+    if (!fade || moOff()) { killMedia(c.node); return; }
+    c.node.style.opacity = '0';
+    setTimeout(() => killMedia(c.node), 220);
+  }
+  // Show the Viewer's media under the mini, then take the mini away once it has painted.
+  function uncover() {
+    const c = VIEW.cover;
+    VIEW.backdrop.classList.remove('rb-covered');
+    if (!c) return;
+    c.node.style.transition = 'none';
+    c.node.style.boxShadow = 'none'; // the media brings its own
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (VIEW.cover === c) dropCover(); }));
   }
 
   function setMedia(node) {
@@ -5470,6 +5512,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (VIEW.sfxIdx !== undefined && VIEW.sfxIdx !== VIEW.index) sfx('viewerNav');
     VIEW.sfxIdx = VIEW.index;
     const dir = VIEW.prevIdx === undefined ? 0 : Math.sign(VIEW.index - VIEW.prevIdx);
+    if (VIEW.prevIdx !== undefined) { VIEW.backdrop.classList.remove('rb-covered'); dropCover(); }
     VIEW.prevIdx = VIEW.index;
     resetZoom();
     wakeCounter();
@@ -5478,6 +5521,11 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 
     // Show the thumbnail immediately, blurred, until the real file URL resolves.
     setMedia(item.thumb ? makeImg(item.thumb, true) : null);
+    if (VIEW.cover && !VIEW.cover.hq) {
+      const c = VIEW.cover;
+      const off = () => { if (VIEW.cover === c) dropCover(true); };
+      if (VIEW.media) VIEW.media.decode().then(off, off); else off();
+    }
     if (VIEW.media && dir) VIEW.media.classList.add(dir > 0 ? 'rb-slide-r' : 'rb-slide-l');
     if (item.id) VIEW.stage.classList.add('rb-wait');
     refreshStar();
@@ -5491,7 +5539,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         const sk = VIEW.seek;
         if (sk && full.kind === 'video' && sk.id === item.id && sk.t > 0) {
           const vv = node.querySelector('video');
-          if (vv) vv.addEventListener('loadedmetadata', () => { vv.currentTime = sk.t; }, { once: true });
+          if (vv) vv.addEventListener('loadedmetadata', () => {
+            const cv = VIEW.cover && VIEW.cover.node.querySelector('video.rb-shake-hq');
+            vv.currentTime = cv ? cv.currentTime : sk.t;
+          }, { once: true });
         }
         if (sk && sk.id === item.id) VIEW.seek = null;
         revealMedia(node, token, full.kind === 'video');
@@ -5499,6 +5550,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       .catch(() => {
         if (VIEW.open && token === VIEW.token) {
           VIEW.stage.classList.remove('rb-wait');
+          uncover();
           showToast('Full-size file unavailable, showing the thumbnail.', 'error');
         }
       });
@@ -5510,8 +5562,16 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 
   function openViewer(items, index, fromPalette, queryCtx) {
     if (!items || !items.length) return;
-    if (typeof closeShakePreview === 'function') closeShakePreview({ silent: true });
+    if (typeof closeShakePreview === 'function') closeShakePreview({ silent: true, handoff: true });
     buildViewer();
+    const cl = VIEW.backdrop.classList;
+    cl.toggle('rb-handoff', !!VIEW.cover);
+    cl.toggle('rb-from-mini', !!VIEW.cover);
+    cl.toggle('rb-covered', !!(VIEW.cover && VIEW.cover.hq));
+    if (VIEW.cover) {
+      VIEW.cover.node.before(VIEW.backdrop); // same z-index: the later one is on top
+      requestAnimationFrame(() => requestAnimationFrame(() => cl.remove('rb-handoff')));
+    }
     bindViewerInput();
     if (MOBILE && VIEW.stage) bindViewerSwipe(VIEW.stage);
     VIEW.returnToPalette = !!fromPalette;
@@ -5558,6 +5618,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     VIEW.query = null;
     VIEW.backdrop.classList.remove('rb-info-open');
     VIEW.token++;
+    VIEW.backdrop.classList.remove('rb-handoff');
+    dropCover(true);
     VIEW.stage.classList.remove('rb-wait');
     killMedia(VIEW.pending);
     VIEW.pending = null;
@@ -5814,7 +5876,6 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   /* ---------- shake-to-preview ---------- */
   const SHAKE = {
     open: false,
-    ar: 0,
     t0: 0,
     thumbAr: 0,
     launching: false,
@@ -5823,6 +5884,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     layer: null,
     token: 0,
     pressTimer: null,
+    launchTimer: null,
     longPress: false,
   };
 
@@ -5952,14 +6014,25 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       document.removeEventListener('mousedown', SHAKE._outside, true);
       SHAKE._outside = null;
     }
+    const launching = SHAKE.launching;
+    SHAKE.launching = false;
+    clearTimeout(SHAKE.launchTimer);
+    if (launching && opts.handoff) {
+      // The mini stays where it is, and the Viewer takes it down once it shows the same media.
+      VIEW.cover = { node: mini, hq: !!mini.querySelector('.rb-shake-hq') };
+      mini.querySelectorAll('video').forEach((v) => { v.muted = true; });
+      if (SHAKE.layer) { SHAKE.layer.remove(); SHAKE.layer = null; }
+      SHAKE.mini = null;
+      if (src) src.classList.remove('rb-shake-src');
+      SHAKE.src = null;
+      document.removeEventListener('keydown', onShakeKey, true);
+      window.removeEventListener('scroll', onShakeScroll, true);
+      return;
+    }
     mini.classList.add('is-closing');
-    mini.classList.remove('is-open');
+    mini.classList.remove('is-open', 'is-launch');
 
-    if (SHAKE.launching) {
-      // Opening the Viewer: stay big and fade under it instead of shrinking back.
-      SHAKE.launching = false;
-      mini.style.opacity = '0';
-    } else if (src && src.isConnected) {
+    if (src && src.isConnected) {
       const r = src.getBoundingClientRect();
       mini.style.left = r.left + 'px';
       mini.style.top = r.top + 'px';
@@ -5985,28 +6058,36 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     else setTimeout(done, 300);
   }
 
-  // Long-press: the mini grows to where the Viewer shows the media, then the Viewer fades in over it.
+  // Long-press: the mini grows to the exact box where the Viewer shows the media, then the Viewer takes over under it.
   function launchShakeToViewer(quiet) {
+    if (!SHAKE.src || !SHAKE.mini || SHAKE.launching) return;
+    SHAKE.launching = true;
+    SHAKE.mini.classList.add('is-launch');
+    if (SHAKE.layer) SHAKE.layer.classList.add('is-launch');
+    if (!quiet) playPop('open');
+    growLaunch();
+  }
+
+  // Runs again if the real file arrives mid-launch, since its size can differ from the thumbnail's.
+  function growLaunch() {
     const src = SHAKE.src;
     const mini = SHAKE.mini;
-    if (!src || !mini || SHAKE.launching) return;
-    const ar = SHAKE.ar || SHAKE.thumbAr || 0.8;
-    const maxW = window.innerWidth * 0.9;
-    const maxH = window.innerHeight * 0.9;
-    let w = maxW;
-    let h = w / ar;
-    if (h > maxH) { h = maxH; w = h * ar; }
-    SHAKE.launching = true;
-    mini.classList.add('is-launch');
-    mini.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-    mini.style.top = Math.round((window.innerHeight - h) / 2) + 'px';
-    mini.style.width = Math.round(w) + 'px';
-    mini.style.height = Math.round(h) + 'px';
-    if (!quiet) playPop('open');
+    const hq = mini.querySelector('.rb-shake-hq');
+    const nw = hq && (hq.naturalWidth || hq.videoWidth);
+    const nh = hq && (hq.naturalHeight || hq.videoHeight);
+    const ar = nw && nh ? nw / nh : SHAKE.thumbAr;
+    let w = Math.min(window.innerWidth * 0.9, window.innerHeight * 0.9 * ar);
+    if (nw && nh) w = Math.min(w, nw); // the Viewer never enlarges the real file
+    const h = w / ar;
+    mini.style.left = (window.innerWidth - w) / 2 + 'px';
+    mini.style.top = (window.innerHeight - h) / 2 + 'px';
+    mini.style.width = w + 'px';
+    mini.style.height = h + 'px';
     const mv = mini.querySelector('video.rb-shake-hq');
     const at = mv && mv.currentTime > 0 ? mv.currentTime : SHAKE.t0;
     const sid = readThumb(src).id;
-    setTimeout(() => {
+    clearTimeout(SHAKE.launchTimer);
+    SHAKE.launchTimer = setTimeout(() => {
       if (!SHAKE.launching) return;
       if (at > 0 && sid) VIEW.seek = { id: sid, t: at };
       openViewerFrom(src);
@@ -6044,11 +6125,11 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const hv = c.querySelector('video.rb-hover');
     const t0 = hv && hv.currentTime > 0 ? hv.currentTime : 0;
     SHAKE.t0 = t0;
-    SHAKE.thumbAr = (c.getBoundingClientRect().width / c.getBoundingClientRect().height) || 0.8;
+    SHAKE.thumbAr = (img.naturalWidth / img.naturalHeight) || 0.8; // not the tile's shape: the grid crops
     clearHoverOnThumb(c);
 
     const rect = c.getBoundingClientRect();
-    const { w, h } = shakeTargetSize(rect);
+    const { w, h } = shakeTargetSize(rect, SHAKE.thumbAr);
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const pos = clampMiniPos(w, h, cx, cy);
@@ -6157,10 +6238,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
           mini.style.top = np.top + 'px';
           mini.style.width = t.w + 'px';
           mini.style.height = t.h + 'px';
-          SHAKE.ar = nw / nh;
         }
         node.classList.add('rb-shake-hq');
         mini.insertBefore(node, closeBtn);
+        if (SHAKE.launching) growLaunch();
         requestAnimationFrame(() => node.classList.add('on'));
         setTimeout(() => ph.remove(), 260);
       };

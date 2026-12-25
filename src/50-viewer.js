@@ -6,6 +6,7 @@
     if (VIEW.sfxIdx !== undefined && VIEW.sfxIdx !== VIEW.index) sfx('viewerNav');
     VIEW.sfxIdx = VIEW.index;
     const dir = VIEW.prevIdx === undefined ? 0 : Math.sign(VIEW.index - VIEW.prevIdx);
+    if (VIEW.prevIdx !== undefined) { VIEW.backdrop.classList.remove('rb-covered'); dropCover(); }
     VIEW.prevIdx = VIEW.index;
     resetZoom();
     wakeCounter();
@@ -14,6 +15,11 @@
 
     // Show the thumbnail immediately, blurred, until the real file URL resolves.
     setMedia(item.thumb ? makeImg(item.thumb, true) : null);
+    if (VIEW.cover && !VIEW.cover.hq) {
+      const c = VIEW.cover;
+      const off = () => { if (VIEW.cover === c) dropCover(true); };
+      if (VIEW.media) VIEW.media.decode().then(off, off); else off();
+    }
     if (VIEW.media && dir) VIEW.media.classList.add(dir > 0 ? 'rb-slide-r' : 'rb-slide-l');
     if (item.id) VIEW.stage.classList.add('rb-wait');
     refreshStar();
@@ -27,7 +33,10 @@
         const sk = VIEW.seek;
         if (sk && full.kind === 'video' && sk.id === item.id && sk.t > 0) {
           const vv = node.querySelector('video');
-          if (vv) vv.addEventListener('loadedmetadata', () => { vv.currentTime = sk.t; }, { once: true });
+          if (vv) vv.addEventListener('loadedmetadata', () => {
+            const cv = VIEW.cover && VIEW.cover.node.querySelector('video.rb-shake-hq');
+            vv.currentTime = cv ? cv.currentTime : sk.t;
+          }, { once: true });
         }
         if (sk && sk.id === item.id) VIEW.seek = null;
         revealMedia(node, token, full.kind === 'video');
@@ -35,6 +44,7 @@
       .catch(() => {
         if (VIEW.open && token === VIEW.token) {
           VIEW.stage.classList.remove('rb-wait');
+          uncover();
           showToast('Full-size file unavailable, showing the thumbnail.', 'error');
         }
       });
@@ -46,8 +56,16 @@
 
   function openViewer(items, index, fromPalette, queryCtx) {
     if (!items || !items.length) return;
-    if (typeof closeShakePreview === 'function') closeShakePreview({ silent: true });
+    if (typeof closeShakePreview === 'function') closeShakePreview({ silent: true, handoff: true });
     buildViewer();
+    const cl = VIEW.backdrop.classList;
+    cl.toggle('rb-handoff', !!VIEW.cover);
+    cl.toggle('rb-from-mini', !!VIEW.cover);
+    cl.toggle('rb-covered', !!(VIEW.cover && VIEW.cover.hq));
+    if (VIEW.cover) {
+      VIEW.cover.node.before(VIEW.backdrop); // same z-index: the later one is on top
+      requestAnimationFrame(() => requestAnimationFrame(() => cl.remove('rb-handoff')));
+    }
     bindViewerInput();
     if (MOBILE && VIEW.stage) bindViewerSwipe(VIEW.stage);
     VIEW.returnToPalette = !!fromPalette;
@@ -94,6 +112,8 @@
     VIEW.query = null;
     VIEW.backdrop.classList.remove('rb-info-open');
     VIEW.token++;
+    VIEW.backdrop.classList.remove('rb-handoff');
+    dropCover(true);
     VIEW.stage.classList.remove('rb-wait');
     killMedia(VIEW.pending);
     VIEW.pending = null;

@@ -4,6 +4,7 @@
   const VIEW = {
     open: false,
     pending: null, // a video that is still loading, not yet shown
+    cover: null, // the launched mini, on top until the Viewer shows the same media
     items: [],
     index: 0,
     token: 0,
@@ -244,12 +245,23 @@
       if (!VIEW.open || token !== VIEW.token) { killMedia(node); return; }
       VIEW.pending = null;
       VIEW.stage.classList.remove('rb-wait');
-      node.classList.add('rb-sharpen');
+      const covered = VIEW.cover && VIEW.cover.hq;
+      if (!covered) node.classList.add('rb-sharpen'); // the mini already showed it sharp
       setMedia(node);
+      if (covered) uncover();
     };
     tm = setTimeout(show, 15000);
     const src = isVideo ? node.querySelector('video') : node;
     if (!src) { show(); return; }
+    if (VIEW.cover && VIEW.cover.hq) {
+      // The swap must be invisible: wait for a decoded image, or for the video to reach the mini's moment.
+      if (isVideo) {
+        const ready = () => { if (!src.seeking && src.readyState >= 2) show(); };
+        ['loadeddata', 'seeked', 'canplay'].forEach((ev) => src.addEventListener(ev, ready));
+        src.addEventListener('error', show, { once: true });
+      } else src.decode().then(show, show);
+      return;
+    }
     if (isVideo) {
       src.addEventListener('loadeddata', show, { once: true });
       src.addEventListener('error', show, { once: true });
@@ -258,6 +270,24 @@
       src.addEventListener('load', show, { once: true });
       src.addEventListener('error', show, { once: true });
     }
+  }
+
+  function dropCover(fade) {
+    const c = VIEW.cover;
+    if (!c) return;
+    VIEW.cover = null;
+    if (!fade || moOff()) { killMedia(c.node); return; }
+    c.node.style.opacity = '0';
+    setTimeout(() => killMedia(c.node), 220);
+  }
+  // Show the Viewer's media under the mini, then take the mini away once it has painted.
+  function uncover() {
+    const c = VIEW.cover;
+    VIEW.backdrop.classList.remove('rb-covered');
+    if (!c) return;
+    c.node.style.transition = 'none';
+    c.node.style.boxShadow = 'none'; // the media brings its own
+    requestAnimationFrame(() => requestAnimationFrame(() => { if (VIEW.cover === c) dropCover(); }));
   }
 
   function setMedia(node) {
