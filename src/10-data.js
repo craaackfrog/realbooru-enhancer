@@ -427,10 +427,10 @@
     soulsOut = null;
   }
 
-  // Hall echo: 2.6 s of fading noise.
+  // Hall echo: 0.7 s of fading noise.
   function hallReverb(ctx) {
     if (!hallImpulse) {
-      const n = Math.floor(ctx.sampleRate * 2.6);
+      const n = Math.floor(ctx.sampleRate * 0.7);
       hallImpulse = ctx.createBuffer(2, n, ctx.sampleRate);
       for (let c = 0; c < 2; c++) {
         const d = hallImpulse.getChannelData(c);
@@ -448,29 +448,29 @@
     const ctx = audioCtx();
     if (!ctx) return;
     const t0 = ctx.currentTime + 0.02;
-    const free = t0 + 0.42; // the tip leaves the scabbard
+    const free = t0 + 0.3; // the tip leaves the scabbard
     const out = soulsOut = ctx.createGain();
     out.gain.value = 0.5;
     out.connect(ctx.destination);
     const mix = ctx.createGain();
     const wet = ctx.createGain();
     const hall = hallReverb(ctx);
-    wet.gain.value = 0.35;
+    wet.gain.value = 0.25;
     mix.connect(out);
     mix.connect(hall);
     hall.connect(wet);
     wet.connect(out);
 
     // Scrape: hiss that climbs in pitch and level as the blade speeds up, then stops short.
-    const n = Math.floor(ctx.sampleRate * 0.6);
+    const n = Math.floor(ctx.sampleRate * 0.55);
     const hiss = ctx.createBuffer(1, n, ctx.sampleRate);
     const d = hiss.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
     const scrape = ctx.createGain();
     scrape.gain.setValueAtTime(0.0001, t0);
-    scrape.gain.exponentialRampToValueAtTime(0.25, t0 + 0.06);
-    scrape.gain.exponentialRampToValueAtTime(1.1, free);
-    scrape.gain.exponentialRampToValueAtTime(0.0001, free + 0.14);
+    scrape.gain.exponentialRampToValueAtTime(0.3, t0 + 0.04);
+    scrape.gain.exponentialRampToValueAtTime(1.6, free);
+    scrape.gain.exponentialRampToValueAtTime(0.0001, free + 0.2);
     // Steel grating on the scabbard's mouth: a fast flutter that speeds up.
     const grate = ctx.createGain();
     const flutter = ctx.createOscillator();
@@ -478,13 +478,14 @@
     grate.gain.value = 0.7;
     depth.gain.value = 0.3;
     flutter.type = 'triangle';
-    flutter.frequency.setValueAtTime(45, t0);
-    flutter.frequency.exponentialRampToValueAtTime(130, free);
+    flutter.frequency.setValueAtTime(35, t0);
+    flutter.frequency.exponentialRampToValueAtTime(95, free);
     flutter.connect(depth);
     depth.connect(grate.gain);
     grate.connect(scrape);
     scrape.connect(mix);
-    [[2200, 5200, 3, 1], [4300, 9000, 5, 0.8]].forEach(([from, to, q, g]) => {
+    // [from Hz, to Hz, Q, level]: two sweeping bands of hiss, then the blade's own dull, quickly damped tones.
+    [[700, 2300, 1.4, 1], [1700, 4600, 2.5, 0.45], [430, 430, 30, 2.6], [790, 790, 36, 2.4], [1330, 1330, 45, 2], [2270, 2270, 60, 1.6]].forEach(([from, to, q, g]) => {
       const src = ctx.createBufferSource();
       const band = ctx.createBiquadFilter();
       const a = ctx.createGain();
@@ -500,21 +501,7 @@
       src.start(t0);
     });
     flutter.start(t0);
-    flutter.stop(t0 + 0.6);
-
-    // Ring: the freed blade. Uneven partials sound like steel, and each close pair shimmers.
-    [[1870, 0.1, 3.6], [3140, 0.12, 4.4], [4720, 0.09, 3.4], [6610, 0.06, 2.4], [8950, 0.035, 1.4]].forEach(([f, g, len]) => [0, 5].forEach((off) => {
-      const o = ctx.createOscillator();
-      const a = ctx.createGain();
-      o.frequency.value = f + off;
-      a.gain.setValueAtTime(0.0001, t0 + 0.2);
-      a.gain.exponentialRampToValueAtTime(g, free);
-      a.gain.exponentialRampToValueAtTime(0.0001, free + len);
-      o.connect(a);
-      a.connect(mix);
-      o.start(t0 + 0.2);
-      o.stop(free + len);
-    }));
+    flutter.stop(t0 + 0.55);
   }
 
   // Every insult goes through here so the sound always comes with it.
