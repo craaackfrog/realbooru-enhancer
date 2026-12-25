@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.57.2
+// @version      1.57.3
 // @description  Full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.57.2';
+  const VERSION = '1.57.3';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1312,13 +1312,15 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   position: fixed; inset: 0; z-index: var(--rb-z-top);
   background: rgba(0,0,0,.5);
   backdrop-filter: blur(var(--rb-blur)); -webkit-backdrop-filter: blur(var(--rb-blur));
-  display: flex; align-items: flex-start; justify-content: center; padding-top: 16vh;
+  display: flex; align-items: flex-start; justify-content: center;
+  /* 802px = full palette (778px) + 24px bottom gap: short windows move it up first, then shrink its body. */
+  box-sizing: border-box; padding: clamp(24px, calc(100vh - 802px), 16vh) 0 24px;
   visibility: hidden; opacity: 0;
   transition: opacity .3s var(--rb-ease), visibility 0s linear .3s;
 }
 #rb-pal-backdrop.open { visibility: visible; opacity: 1; transition: opacity .3s var(--rb-ease), visibility 0s; }
 #rb-pal {
-  width: min(1186px, 94vw); box-sizing: border-box;
+  width: min(1186px, 94vw); max-height: 100%; box-sizing: border-box;
   display: flex; flex-direction: column; overflow: hidden;
   background: rgba(18,18,18,.97); border: 1px solid var(--rb-line-2);
   border-radius: var(--rb-r-panel); box-shadow: var(--rb-shadow-panel);
@@ -1353,7 +1355,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   border-color: var(--rb-accent); color: #fff;
   background: color-mix(in srgb, var(--rb-accent) 18%, #1b1b1b);
 }
-.rb-pal-body { height: 640px; flex: none; display: grid; grid-template-columns: 430px 1fr; min-height: 0; }
+.rb-pal-body { flex: 0 1 640px; display: grid; grid-template: minmax(0, 1fr) / 430px 1fr; min-height: 0; }
 .rb-pal-list {
   height: 100%; overflow-y: auto; border-right: 1px solid var(--rb-line-1);
   padding: 4px 0; box-sizing: border-box; scrollbar-width: thin;
@@ -2155,7 +2157,7 @@ html.rb-mobile .rb-logo svg { width: 104px; height: auto; }
 
 /* Palette: bottom sheet with drill-in panes */
 html.rb-mobile #rb-pal-backdrop {
-  align-items: flex-end; justify-content: center; padding-top: 0;
+  align-items: flex-end; justify-content: center; padding: 0;
   background: rgba(0,0,0,.55); backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 html.rb-mobile #rb-pal {

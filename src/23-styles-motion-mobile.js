@@ -89,7 +89,7 @@ html.rb-mobile .rb-logo svg { width: 104px; height: auto; }
 
 /* Palette: bottom sheet with drill-in panes */
 html.rb-mobile #rb-pal-backdrop {
-  align-items: flex-end; justify-content: center; padding-top: 0;
+  align-items: flex-end; justify-content: center; padding: 0;
   background: rgba(0,0,0,.55); backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 html.rb-mobile #rb-pal {
