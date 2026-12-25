@@ -182,6 +182,8 @@ html.rb-no-badges .rb-badge { display: none !important; }
 html.rb-viewing #rb-pal-backdrop, html.rb-viewing .rb-shake-layer {
   background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
+.rb-modal.rb-handoff, .rb-modal.rb-handoff .rb-content-wrapper { transition: none !important; }
+.rb-modal.rb-covered .rb-content-wrapper { visibility: hidden; }
 .rb-expanded {
   display: block; max-width: 90vw; max-height: 90vh; object-fit: contain;
   border-radius: 16px; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65);

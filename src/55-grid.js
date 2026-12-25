@@ -75,7 +75,6 @@
   /* ---------- shake-to-preview ---------- */
   const SHAKE = {
     open: false,
-    ar: 0,
     t0: 0,
     thumbAr: 0,
     launching: false,
@@ -84,6 +83,7 @@
     layer: null,
     token: 0,
     pressTimer: null,
+    launchTimer: null,
     longPress: false,
   };
 
@@ -213,14 +213,25 @@
       document.removeEventListener('mousedown', SHAKE._outside, true);
       SHAKE._outside = null;
     }
+    const launching = SHAKE.launching;
+    SHAKE.launching = false;
+    clearTimeout(SHAKE.launchTimer);
+    if (launching && opts.handoff) {
+      // The mini stays where it is, and the Viewer takes it down once it shows the same media.
+      VIEW.cover = { node: mini, hq: !!mini.querySelector('.rb-shake-hq') };
+      mini.querySelectorAll('video').forEach((v) => { v.muted = true; });
+      if (SHAKE.layer) { SHAKE.layer.remove(); SHAKE.layer = null; }
+      SHAKE.mini = null;
+      if (src) src.classList.remove('rb-shake-src');
+      SHAKE.src = null;
+      document.removeEventListener('keydown', onShakeKey, true);
+      window.removeEventListener('scroll', onShakeScroll, true);
+      return;
+    }
     mini.classList.add('is-closing');
-    mini.classList.remove('is-open');
+    mini.classList.remove('is-open', 'is-launch');
 
-    if (SHAKE.launching) {
-      // Opening the Viewer: stay big and fade under it instead of shrinking back.
-      SHAKE.launching = false;
-      mini.style.opacity = '0';
-    } else if (src && src.isConnected) {
+    if (src && src.isConnected) {
       const r = src.getBoundingClientRect();
       mini.style.left = r.left + 'px';
       mini.style.top = r.top + 'px';
@@ -246,28 +257,36 @@
     else setTimeout(done, 300);
   }
 
-  // Long-press: the mini grows to where the Viewer shows the media, then the Viewer fades in over it.
+  // Long-press: the mini grows to the exact box where the Viewer shows the media, then the Viewer takes over under it.
   function launchShakeToViewer(quiet) {
+    if (!SHAKE.src || !SHAKE.mini || SHAKE.launching) return;
+    SHAKE.launching = true;
+    SHAKE.mini.classList.add('is-launch');
+    if (SHAKE.layer) SHAKE.layer.classList.add('is-launch');
+    if (!quiet) playPop('open');
+    growLaunch();
+  }
+
+  // Runs again if the real file arrives mid-launch, since its size can differ from the thumbnail's.
+  function growLaunch() {
     const src = SHAKE.src;
     const mini = SHAKE.mini;
-    if (!src || !mini || SHAKE.launching) return;
-    const ar = SHAKE.ar || SHAKE.thumbAr || 0.8;
-    const maxW = window.innerWidth * 0.9;
-    const maxH = window.innerHeight * 0.9;
-    let w = maxW;
-    let h = w / ar;
-    if (h > maxH) { h = maxH; w = h * ar; }
-    SHAKE.launching = true;
-    mini.classList.add('is-launch');
-    mini.style.left = Math.round((window.innerWidth - w) / 2) + 'px';
-    mini.style.top = Math.round((window.innerHeight - h) / 2) + 'px';
-    mini.style.width = Math.round(w) + 'px';
-    mini.style.height = Math.round(h) + 'px';
-    if (!quiet) playPop('open');
+    const hq = mini.querySelector('.rb-shake-hq');
+    const nw = hq && (hq.naturalWidth || hq.videoWidth);
+    const nh = hq && (hq.naturalHeight || hq.videoHeight);
+    const ar = nw && nh ? nw / nh : SHAKE.thumbAr;
+    let w = Math.min(window.innerWidth * 0.9, window.innerHeight * 0.9 * ar);
+    if (nw && nh) w = Math.min(w, nw); // the Viewer never enlarges the real file
+    const h = w / ar;
+    mini.style.left = (window.innerWidth - w) / 2 + 'px';
+    mini.style.top = (window.innerHeight - h) / 2 + 'px';
+    mini.style.width = w + 'px';
+    mini.style.height = h + 'px';
     const mv = mini.querySelector('video.rb-shake-hq');
     const at = mv && mv.currentTime > 0 ? mv.currentTime : SHAKE.t0;
     const sid = readThumb(src).id;
-    setTimeout(() => {
+    clearTimeout(SHAKE.launchTimer);
+    SHAKE.launchTimer = setTimeout(() => {
       if (!SHAKE.launching) return;
       if (at > 0 && sid) VIEW.seek = { id: sid, t: at };
       openViewerFrom(src);
@@ -305,11 +324,11 @@
     const hv = c.querySelector('video.rb-hover');
     const t0 = hv && hv.currentTime > 0 ? hv.currentTime : 0;
     SHAKE.t0 = t0;
-    SHAKE.thumbAr = (c.getBoundingClientRect().width / c.getBoundingClientRect().height) || 0.8;
+    SHAKE.thumbAr = (img.naturalWidth / img.naturalHeight) || 0.8; // not the tile's shape: the grid crops
     clearHoverOnThumb(c);
 
     const rect = c.getBoundingClientRect();
-    const { w, h } = shakeTargetSize(rect);
+    const { w, h } = shakeTargetSize(rect, SHAKE.thumbAr);
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const pos = clampMiniPos(w, h, cx, cy);
@@ -418,10 +437,10 @@
           mini.style.top = np.top + 'px';
           mini.style.width = t.w + 'px';
           mini.style.height = t.h + 'px';
-          SHAKE.ar = nw / nh;
         }
         node.classList.add('rb-shake-hq');
         mini.insertBefore(node, closeBtn);
+        if (SHAKE.launching) growLaunch();
         requestAnimationFrame(() => node.classList.add('on'));
         setTimeout(() => ph.remove(), 260);
       };

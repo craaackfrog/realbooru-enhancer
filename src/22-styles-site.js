@@ -145,6 +145,11 @@ html.rb-site .rb-thumb:hover::before { opacity: 1; }
   opacity: 0; transition: opacity .28s var(--rb-ease);
 }
 .rb-shake-layer.on { opacity: 1; }
+/* Launching: end on the Viewer's exact look, so swapping one for the other is invisible. */
+.rb-shake-layer.is-launch {
+  background: rgba(0,0,0,.62); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  transition: opacity .28s var(--rb-ease), background .28s, backdrop-filter .28s, -webkit-backdrop-filter .28s;
+}
 .rb-shake-hq { opacity: 0; transition: opacity .25s ease; z-index: 1; }
 .rb-shake-hq.on { opacity: 1; }
 html.rb-debug-blur .rb-shake-mini img, html.rb-debug-blur .rb-shake-mini video { filter: blur(var(--rb-debug-blur)) !important; }
@@ -167,7 +172,11 @@ html.rb-debug-blur .rb-shake-mini img, html.rb-debug-blur .rb-shake-mini video {
 html.rb-reduce-motion .rb-shake-mini { transition: none; }
 .rb-shake-mini.is-open { border-radius: 16px; }
 .rb-shake-mini.is-closing { pointer-events: none; }
-.rb-shake-mini.is-launch { border-radius: 8px; pointer-events: none; transition-duration: .3s, .3s, .3s, .3s, .3s, .18s, .3s; }
+.rb-shake-mini.is-launch {
+  z-index: var(--rb-z-top); border-radius: 16px; border: 0; background: transparent; pointer-events: none;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65);
+}
+.rb-shake-mini.is-launch { transform: none !important; } /* the button is still held: no :active squeeze */
 .rb-shake-mini.is-launch .rb-shake-close { opacity: 0; }
 .rb-shake-mini.is-open:active { transform: scale(.985); }
 .rb-shake-mini img, .rb-shake-mini video {
