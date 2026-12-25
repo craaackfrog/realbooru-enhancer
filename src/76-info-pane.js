@@ -1,6 +1,6 @@
   // One-click settings snapshot: settings and small prefs only, never the big caches.
   const SETTINGS_BACKUP_KEY = 'rb_settings_backup';
-  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_vol', 'rb_insight_off'];
+  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_vol', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off'];
   function backupSettings(quiet) {
     const data = {};
     [...Object.keys(defaults), ...PREF_KEYS].forEach((k) => { const v = GM_getValue(k); if (v !== undefined) data[k] = v; });
@@ -23,6 +23,7 @@
   const CACHES = [
     ['Favorites list', ['rb_site_favs']], ['Scanned tags', ['rb_fav_tags', 'rb_tag_types']],
     ['Search history', ['rb_search_history']], ['Favorite log', ['rb_fav_log', 'rb_fav_at']], ['Insights', ['rb_insight_off', 'rb_taste_snap']],
+    ['Personal feed', ['rb_feed', 'rb_feed_seen']],
   ];
   const cacheBytes = (keys) => keys.reduce((a, k) => { const v = GM_getValue(k); return a + (v === undefined ? 0 : jstr(v).length); }, 0);
   function clearCaches(keys) {
@@ -82,7 +83,7 @@
     const clr = el('button', 'rb-btn rb-btn-ghost', 'Clear all caches');
     clr.type = 'button';
     clr.addEventListener('click', () => {
-      if (!window.confirm('Clear all four caches? Favorites and tags rebuild when you sync or scan again.')) return;
+      if (!window.confirm('Clear all caches? Favorites, tags and your feed rebuild when you sync or scan again.')) return;
       clearCaches(CACHES.flatMap(([, ks]) => ks));
       refreshInfo();
     });
@@ -363,6 +364,9 @@
         'No drawer, and upload pages keep their own style.', 'drawerEnabled')]),
       toggle('toggle-site', 'Site redesign', settings.siteTheme,
         'Reload to apply.', 'Reload to apply.', 'siteTheme'),
+      toggle('toggle-feed', 'Personal feed', settings.homeFeed,
+        'The home page shows posts picked from your stars and favorites. Reload to apply.',
+        'The home page is the site\'s own. Reload to apply.', 'homeFeed'),
       {
         kind: 'info', id: 'set-info', title: 'Info & backup', sub: 'Version, data and shortcuts', ico: 'info', detail: '',
       },

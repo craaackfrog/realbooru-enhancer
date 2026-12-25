@@ -65,11 +65,11 @@
     container.addEventListener('pointerup', (e) => {
       if (moved || Date.now() - t0 > 420) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest && e.target.closest('.rb-vmute')) return;
+      if (e.target.closest && e.target.closest('.rb-vmute, .rb-why')) return;
       open(e);
     }, true);
     container.addEventListener('click', (e) => {
-      if (e.target.closest && e.target.closest('.rb-vmute')) return;
+      if (e.target.closest && e.target.closest('.rb-vmute, .rb-why')) return;
       if (VIEW.open) { e.preventDefault(); e.stopPropagation(); return; }
       if (moved) return;
       open(e);

@@ -15,7 +15,7 @@
     // Show the thumbnail immediately, blurred, until the real file URL resolves.
     setMedia(item.thumb ? makeImg(item.thumb, true) : null);
     if (VIEW.media && dir) VIEW.media.classList.add(dir > 0 ? 'rb-slide-r' : 'rb-slide-l');
-    if (item.id) VIEW.stage.classList.add('rb-wait');
+    if (item.id) { VIEW.stage.classList.add('rb-wait'); markFeedSeen(item.id); }
     refreshStar();
     if (!item.id) return;
 
@@ -51,6 +51,7 @@
     bindViewerInput();
     if (MOBILE && VIEW.stage) bindViewerSwipe(VIEW.stage);
     VIEW.returnToPalette = !!fromPalette;
+    VIEW.feed = FEED.on && !fromPalette;
     VIEW.items = items;
     VIEW.index = Math.max(0, Math.min(index, items.length - 1));
     // queryCtx = { tags, nextPid, hasMore } so infinite continues the same search
@@ -198,6 +199,7 @@
   async function stepViewer(dir) {
     let n = VIEW.index + dir;
     if (n < 0) return;
+    if (n >= VIEW.items.length && VIEW.feed && growFeed()) VIEW.items = VIEW.items.concat(visibleItems().filter((t) => !VIEW.items.some((x) => x.id === t.id)));
     if (n >= VIEW.items.length) {
       const q = VIEW.query;
       if (!settings.infiniteViewer || !q || !q.hasMore || q.loading) return;

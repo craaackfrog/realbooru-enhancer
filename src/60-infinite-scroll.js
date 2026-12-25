@@ -17,6 +17,7 @@
   };
 
   function isPostListPage() {
+    if (FEED.on) return false; // the feed has its own batches
     const p = new URLSearchParams(location.search);
     return (p.get('page') === 'post' && (p.get('s') === 'list' || !p.get('s'))) ||
       !!document.querySelector('.items .col.thumb, .items span.thumb');

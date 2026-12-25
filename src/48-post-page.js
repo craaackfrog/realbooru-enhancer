@@ -5,7 +5,8 @@
     const page = q.get('page'), sub = q.get('s');
     const nice = (t) => String(t).replace(/_/g, ' ').trim();
     let t = '';
-    if (page === 'favorites') t = 'Favorites';
+    if (FEED.on) t = 'For you';
+    else if (page === 'favorites') t = 'Favorites';
     else if (page === 'post' && sub === 'view') {
       const ta = document.getElementById('tags');
       let tags = ta && ta.value ? ta.value.trim().split(/\s+/) : [...document.querySelectorAll('#tag-sidebar li:not(.tag-type-metadata) a[href*="tags="]')].map((a) => a.textContent);

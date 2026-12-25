@@ -389,7 +389,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       node.id = 'rb-enhancer-css';
       document.head.appendChild(node);
     }
-    node.textContent = rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + (MOBILE ? CSS_MOBILE : '');
+    node.textContent = rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + CSS_FEED + (MOBILE ? CSS_MOBILE : '');
     loadWebFonts(false);
     loadCustomFonts();
   }

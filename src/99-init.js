@@ -11,6 +11,7 @@
     purgeLocalFavorites();
     refreshFavCache();
     apply();
+    buildFeedPage();
     buildHeader();
     enhanceSidebar();
     enhancePost();

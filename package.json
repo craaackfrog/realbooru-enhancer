@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "python3 build.py",
-    "test": "python3 build.py && node tests/sync.test.js"
+    "test": "python3 build.py && node tests/sync.test.js && node tests/feed.test.js"
   },
   "devDependencies": {
     "playwright": "^1.50.0"

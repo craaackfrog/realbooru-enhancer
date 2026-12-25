@@ -17,6 +17,7 @@
     debugBlur: false,
     debugBlurPx: 4,
     siteTheme: true,
+    homeFeed: true,
     // Developer mode values (Settings > Developer).
     devMode: false,
     devOrbitDots: 5,

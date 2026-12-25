@@ -98,6 +98,8 @@
     const sh = cardShell(VIEW.info, it.id, (it.video ? 'Video' : 'Image') + (isFav(it.id) ? ' · favorited' : ''), toggleInfo);
     sh.tagsHost.appendChild(el('div', 'rb-card-empty', 'Loading tags…'));
     sh.comHost.appendChild(el('div', 'rb-card-empty', 'Loading comments…'));
+    const why = feedWhyCard(it.id);
+    if (why) sh.tagsHost.before(why);
     if (!it.id) return;
     const id = it.id;
     const stale = () => { const cur = VIEW.items[VIEW.index]; return !cur || cur.id !== id; };
