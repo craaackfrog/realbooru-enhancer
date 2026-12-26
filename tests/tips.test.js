@@ -18,7 +18,7 @@ const STORE = {
 };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const open = async (opt = {}) => {
     const c = await browser.newContext({ viewport: { width: 1400, height: 900 }, ...opt }), p = await c.newPage();
     p.errs = []; p.on('pageerror', (e) => p.errs.push(e.stack));
@@ -35,7 +35,7 @@ const STORE = {
     }, [STORE, SRC]);
     await p.goto('https://realbooru.com/index.php?page=post&s=view&id=7');
     await p.waitForSelector('.rb-card-page .rb-cact');
-    p.tip = () => p.evaluate(() => { const t = document.querySelector('.rb-tip.show'); return t && getComputedStyle(t).visibility === 'visible' ? t.textContent : null; });
+    p.tip = () => p.evaluate(() => { const t = document.querySelector('.ds-tip.show'); return t && getComputedStyle(t).visibility === 'visible' ? t.textContent : null; });
     p.natives = () => p.$$eval('.rb-root [title], .rb-root svg title', (l) => l.map((x) => x.outerHTML.slice(0, 120)));
     return p;
   };
@@ -46,7 +46,7 @@ const STORE = {
     await p.waitForTimeout(150); ok(await p.tip() === null, 'nothing before the delay');
     await p.waitForTimeout(500); ok(await p.tip() === 'Favorite', 'favorite button: ' + await p.tip());
     await p.screenshot({ path: path.join(SHOTS, 'tips-post.png') });
-    const [b, t] = await p.evaluate(() => ['.rb-cact', '.rb-tip'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+    const [b, t] = await p.evaluate(() => ['.rb-cact', '.ds-tip'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
     ok((t.b <= b.t || t.t >= b.b) && t.l >= 0 && t.r <= 1400, 'sits beside its button, inside the window');
     await away(); await p.waitForTimeout(200); ok(await p.tip() === null, 'leaves with the pointer');
     await p.locator('.rb-tag-link').first().hover(); await p.waitForTimeout(600); ok(await p.tip() === 'Search orange', 'tag: ' + await p.tip());
@@ -70,7 +70,7 @@ const STORE = {
   const phone = async () => {
     const m = await open({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
     await m.locator('.rb-tag-link').first().scrollIntoViewIfNeeded(); await m.locator('.rb-card-page .rb-card-title').tap().catch(() => {}); await m.waitForTimeout(600);
-    ok(!(await m.locator('.rb-tip').count()) && !m.errs.length, 'phone: no tooltips');
+    ok(!(await m.locator('.ds-tip').count()) && !m.errs.length, 'phone: no tooltips');
   };
   await Promise.all([desktop(), phone()]);
   await browser.close();

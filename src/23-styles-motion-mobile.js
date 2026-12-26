@@ -110,7 +110,7 @@ html.rb-mobile #rb-pal.rb-drill .rb-pal-prefixes,
 html.rb-mobile #rb-pal.rb-drill .rb-pal-mode,
 html.rb-mobile #rb-pal.rb-drill #rb-pal-input { display: none; }
 html.rb-mobile #rb-pal.rb-drill .rb-pal-detail { display: block; }
-html.rb-mobile .rb-pal-foot { display: none; }
+html.rb-mobile .ds-panel-foot { display: none; }
 .rb-pal-back, .rb-pal-x {
   width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent;
   color: var(--rb-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
@@ -390,7 +390,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       node.id = 'rb-enhancer-css';
       document.head.appendChild(node);
     }
-    node.textContent = rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + CSS_FEED + (MOBILE ? CSS_MOBILE : '');
+    node.textContent = DS.CSS + rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + CSS_FEED + (MOBILE ? CSS_MOBILE : '');
     loadWebFonts(false);
     loadCustomFonts();
   }
@@ -407,6 +407,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       document.head.appendChild(m);
     }
     root.classList.toggle('rb-reduce-motion', !!settings.reduceMotion);
+    root.classList.toggle('ds-reduce-motion', !!settings.reduceMotion);
     root.classList.toggle('rb-no-badges', !settings.showBadges);
     root.classList.toggle('rb-debug-blur', !!settings.debugBlur);
     root.classList.toggle('rb-site', !!settings.siteTheme);

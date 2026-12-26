@@ -46,7 +46,7 @@
     keys.hidden = true;
     SHORTCUTS.forEach(([ks, label]) => {
       const k = el('span', 'k');
-      ks.forEach((x) => k.appendChild(el('kbd', null, x)));
+      ks.forEach((x) => k.appendChild(el('kbd', 'ds-kbd', x)));
       keys.append(k, el('span', null, label));
     });
     [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData], ['Keyboard shortcuts', () => { keys.hidden = !keys.hidden; }]].forEach(([label, fn]) => {

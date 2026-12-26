@@ -28,7 +28,7 @@ const TASTE = {
 const QUIET = { showInsults: false, sounds: false, infiniteSite: false };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
   const open = async (store, opt = {}, url = 'https://realbooru.com/') => {
     const { down, ...ctx } = opt, c = await browser.newContext({ viewport: { width: 1500, height: 900 }, ...ctx }), p = await c.newPage();
     p.errs = []; p.hits = []; p.down = !!down;

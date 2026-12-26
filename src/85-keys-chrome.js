@@ -137,7 +137,7 @@
     const kbd = el('button', 'rb-hkbd');
     kbd.type = 'button';
     kbd.setAttribute('aria-label', 'Command palette');
-    kbd.append(iconNode(MOBILE ? 'cmd' : 'search', MOBILE ? 18 : 14), el('kbd', null, 'Shift'), el('kbd', null, 'Space'));
+    kbd.append(iconNode(MOBILE ? 'cmd' : 'search', MOBILE ? 18 : 14), el('kbd', 'ds-kbd', 'Shift'), el('kbd', 'ds-kbd', 'Space'));
     kbd.addEventListener('click', openPalette);
     const fav = btn('', 'Favorites', 'heart', 'a');
     fav.href = favHref;

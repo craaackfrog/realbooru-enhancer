@@ -116,56 +116,13 @@
   /* ==========================================================================
    * tooltip: replaces the browser's own title= tooltips
    * ======================================================================== */
-  const TIP = { node: null, text: null, host: null, timer: 0 };
-
   // The label also names controls that have no visible text of their own.
   function setTip(node, text) {
     node.setAttribute('data-rb-tip', text);
     node.setAttribute('aria-label', text);
   }
-  function hideTip() {
-    clearTimeout(TIP.timer);
-    TIP.host = null;
-    if (!TIP.node) return;
-    TIP.node.classList.remove('show');
-    if (TIP.node.hidePopover) { try { TIP.node.hidePopover(); } catch (e) { /* already closed */ } }
-  }
-  function showTip(host) {
-    if (!host.isConnected) return;
-    if (!TIP.node) {
-      TIP.node = el('div', 'rb-tip rb-root');
-      TIP.node.setAttribute('popover', 'manual');
-      TIP.node.setAttribute('aria-hidden', 'true');
-      TIP.text = document.createTextNode('');
-      TIP.node.appendChild(TIP.text);
-      document.body.appendChild(TIP.node);
-    }
-    const n = TIP.node;
-    TIP.text.data = host.getAttribute('data-rb-tip');
-    // The top layer keeps it above the viewer, also when a video is full screen.
-    if (n.showPopover) { try { n.showPopover(); } catch (e) { /* older browser: z-index fallback */ } }
-    const r = host.getBoundingClientRect();
-    const x = r.left + r.width / 2 - n.offsetWidth / 2;
-    const above = r.top - n.offsetHeight - 8;
-    n.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - n.offsetWidth - 8)) + 'px';
-    n.style.top = (above >= 8 ? above : r.bottom + 8) + 'px';
-    n.classList.add('show');
-  }
   function bindTips() {
-    if (MOBILE) return;
-    const aim = (e) => {
-      const host = e.target.closest && e.target.closest('[data-rb-tip]');
-      if (host === TIP.host) return;
-      hideTip();
-      if (!host) return;
-      TIP.host = host;
-      TIP.timer = setTimeout(() => showTip(host), 400);
-    };
-    document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') aim(e); }, true);
-    document.documentElement.addEventListener('pointerleave', hideTip);
-    document.addEventListener('focusin', (e) => { if (e.target.matches('[data-rb-tip]:focus-visible')) aim(e); }, true);
-    document.addEventListener('focusout', hideTip, true);
-    ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
+    if (!MOBILE) DS.bindTips('data-rb-tip');
   }
 
   function consume(e) {

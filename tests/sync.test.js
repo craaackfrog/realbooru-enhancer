@@ -11,7 +11,7 @@ const kv=new Map(); const SYNC={async get(k,t){const v=kv.get(k);return v==null?
  let net=true, puts=0;
  const call=async(o)=>{ if(!net) return null; if(o.method==='PUT')puts++; const r=await W.fetch(new Request(o.url,{method:o.method,headers:o.headers,body:o.data}),{SYNC}); return{status:r.status,responseText:await r.text()}};
  const nob=await W.fetch(new Request('https://x.dev/'),{}); ok(nob.status===503,'worker explains missing binding');
- const b=await chromium.launch();
+ const b=await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
  const svg=(i)=>`data:image/svg+xml,`+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="1600" height="1000" fill="hsl(${i*40},60%,45%)"/></svg>`);
  const html=`<!doctype html><html><head><title>t</title><script>Array.prototype.toJSON=function(){return '['+[].map.call(this,function(x){return JSON.stringify(x)}).join(', ')+']'}</script></head><body><div id="header"></div><div class="items">${[1,2,3,4,5,6,7,8,9].map(i=>`<div class="col thumb" id="s${i}"><a id="p${i}" href="index.php?page=post&s=view&id=${i}"><img src="${svg(i)}" title="red, blue tag, t${i}" width="150"></a></div>`).join('')}</div></body></html>`;
  const mk=async(name,store,opt={})=>{const c=await b.newContext(Object.assign({viewport:{width:1500,height:900}},opt)); const p=await c.newPage(); p.errs=[]; p.on('pageerror',e=>p.errs.push(e.stack));

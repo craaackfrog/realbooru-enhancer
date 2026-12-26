@@ -36,11 +36,6 @@ html.rb-site .rb-hdr {
   color: var(--rb-text-3); cursor: pointer;
 }
 .rb-hkbd:hover { border-color: var(--rb-accent); }
-.rb-hkbd kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
-  border-radius: 6px; background: var(--rb-bg-3); border: 1px solid var(--rb-line-2); border-bottom-width: 2px;
-  color: var(--rb-text-1); font: 600 11px/1 var(--rb-font);
-}
 @media (max-width: 720px) { .rb-hkbd { display: none; } }
 .rb-menu {
   position: absolute; top: 68px; left: 20px; width: 380px; max-width: calc(100vw - 40px); box-sizing: border-box;

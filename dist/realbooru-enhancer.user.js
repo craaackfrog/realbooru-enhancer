@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.3
+// @version      1.59.4
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.3';
+  const VERSION = '1.59.4';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -65,6 +65,209 @@
     return out;
   }
 
+// enhancer-ui 0.2.1 sha256:845f1ab676029d6219efb6b652935138492bdf236380d53613ef2f0809218783 Generated file: edit the enhancer-ui repo instead.
+const DS = (() => {
+const VERSION = '0.2.1';
+const CSS = `
+:root {
+  /* User settings. Set them from JS: root.style.setProperty('--ds-accent', value) */
+  --ds-accent: #f97316;              /* presets: #f97316 #ff24af #22d3ee #a78bfa */
+  --ds-on-accent: #111;
+  --ds-font: system-ui, sans-serif;  /* always keep the fallbacks */
+  --ds-mo: 1;                        /* motion multiplier: 100 / speed percent (200% speed = .5) */
+  --ds-blur: 12px;
+
+  /* Accent surfaces: always derived, never typed by hand */
+  --ds-accent-soft: color-mix(in srgb, var(--ds-accent) 14%, transparent);  /* current page, drop target */
+  --ds-accent-sel: color-mix(in srgb, var(--ds-accent) 22%, transparent);   /* selected row, switch on, chip on */
+  --ds-accent-line: color-mix(in srgb, var(--ds-accent) 60%, transparent);  /* border of anything "on" */
+
+  /* Neutrals */
+  --ds-bg-input: #0f0f14;
+  --ds-bg-0: #0f0f0f;
+  --ds-bg-1: #161616;
+  --ds-bg-2: #1a1a1a;
+  --ds-bg-3: #262626;
+  --ds-bg-media: #0a0a0c;
+  --ds-bg-dialog: #17171d;
+  --ds-line-1: #2a2a2a;
+  --ds-line-2: #333;
+  --ds-line-3: #3a3a3a;
+  --ds-line-glass: rgba(255, 255, 255, .10);
+  --ds-line-glass-strong: rgba(255, 255, 255, .14);
+  --ds-text-0: #fff;
+  --ds-text-1: #ddd;
+  --ds-text-2: #bbb;
+  --ds-text-3: #9a9aa6;
+  --ds-text-4: #888;
+  --ds-text-5: #666;
+
+  /* White veils: fills that sit on glass or on the page */
+  --ds-veil-1: rgba(255, 255, 255, .04);  /* card, tile */
+  --ds-veil-2: rgba(255, 255, 255, .08);  /* hover, quiet pill */
+  --ds-veil-3: rgba(255, 255, 255, .12);  /* bar track */
+
+  /* Glass surfaces */
+  --ds-glass-panel: rgba(18, 18, 18, .97);  /* command palette */
+  --ds-glass-menu: rgba(18, 18, 22, .96);   /* dropdowns */
+  --ds-glass-card: rgba(18, 18, 22, .78);   /* detail card, sidebar */
+  --ds-glass-bar: rgba(24, 24, 28, .78);    /* sticky search bar */
+  --ds-glass-btn: rgba(16, 16, 19, .85);    /* round buttons over media */
+  --ds-glass-tip: rgba(20, 20, 26, .97);    /* tooltip */
+
+  /* Semantic */
+  --ds-pink: #f472b6;                       /* favorites only */
+  --ds-pink-tint: rgba(236, 72, 153, .20);
+  --ds-gold: #facc15;                       /* the "+1" next to a star */
+  --ds-error-bg: #7f1d1d;
+  --ds-error-line: #ef4444;
+  --ds-error-icon: #fecaca;
+  --ds-error-text: #fca5a5;                 /* inline error text */
+
+  /* Category colors: only for content types, only through --tc (see .ds-tag) */
+  --ds-cat-1: #ffdf80;
+  --ds-cat-2: #ff99c7;
+  --ds-cat-3: #d258ff;
+  --ds-cat-4: #4aff26;
+  --ds-cat-5: #ff9000;
+  --ds-cat-6: #ff3b3b;
+
+  /* Radius */
+  --ds-r-pill: 999px;
+  --ds-r-card: 20px;    /* floating detail card, dropdown under the search bar */
+  --ds-r-sheet: 18px;   /* bottom sheets, top corners only */
+  --ds-r-box: 16px;     /* media stage, menus, sidebar, page cards, dialog */
+  --ds-r-panel: 14px;   /* command palette, inner cards */
+  --ds-r-lg: 12px;      /* thumbnails, toasts, text fields */
+  --ds-r-md: 10px;      /* menu items, tooltips, bar rows */
+  --ds-r-sm: 8px;       /* buttons, icon boxes, sidebar rows */
+  --ds-r-key: 6px;      /* keyboard keys */
+
+  /* Elevation */
+  --ds-shadow-panel: 0 24px 64px rgba(0, 0, 0, .8);
+  --ds-shadow-media: 0 0 0 1px rgba(255, 255, 255, .14), 0 32px 80px rgba(0, 0, 0, .65);
+  --ds-shadow-card: 0 8px 24px rgba(0, 0, 0, .5), 0 24px 60px rgba(0, 0, 0, .5);
+  --ds-shadow-bar: 0 12px 40px rgba(0, 0, 0, .5);
+  --ds-shadow-tip: 0 8px 24px rgba(0, 0, 0, .5);
+
+  /* Motion: one easing, five durations */
+  --ds-ease: cubic-bezier(.16, 1, .3, 1);
+  --ds-t-tap: calc(120ms * var(--ds-mo));
+  --ds-t-hover: calc(180ms * var(--ds-mo));
+  --ds-t-enter: calc(300ms * var(--ds-mo));
+  --ds-t-move: calc(450ms * var(--ds-mo));
+  --ds-t-celebrate: calc(700ms * var(--ds-mo));
+
+  /* Density */
+  --ds-row-h: 56px;
+  --ds-head-h: 26px;
+  --ds-btn-h: 34px;
+  --ds-tile-w: 190px;
+  --ds-card-w: min(400px, 92vw);
+  --ds-card-gap: 16px;
+
+  /* Layers */
+  --ds-z-top: 2147483647;
+}
+/* .ds-root goes on the outermost element of each piece of UI. */
+.ds-root, .ds-root * { font-family: var(--ds-font) !important; box-sizing: border-box; }
+.ds-root :focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+
+/* Reduced motion: the system preference, or .ds-reduce-motion on the html element. */
+@media (prefers-reduced-motion: reduce) {
+  .ds-root, .ds-root * { transition: none !important; animation: none !important; }
+}
+.ds-reduce-motion .ds-root, .ds-reduce-motion .ds-root * { transition: none !important; animation: none !important; }
+/* Key cap, and the footer of a panel: groups of keys, each followed by what they do. */
+.ds-kbd {
+  display: inline-grid; place-items: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--ds-r-key);
+  background: var(--ds-bg-3); border: 1px solid var(--ds-line-2); border-bottom-width: 2px; color: var(--ds-text-1); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1;
+}
+.ds-panel-foot {
+  flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px;
+  border-top: 1px solid var(--ds-line-1); font-size: 12px; color: var(--ds-text-4);
+}
+.ds-hints { display: inline-flex; align-items: center; gap: 14px; }
+.ds-hint { display: inline-flex; align-items: center; gap: 6px; }
+/* Tooltip: one shared element. [popover] beats the browser's own popover styles. */
+.ds-tip, .ds-tip[popover] {
+  position: fixed; inset: auto; z-index: var(--ds-z-top); box-sizing: border-box; width: max-content; max-width: 240px; height: auto; margin: 0; padding: 7px 11px;
+  border-radius: var(--ds-r-md); background: var(--ds-glass-tip); border: 1px solid var(--ds-line-glass); box-shadow: var(--ds-shadow-tip);
+  color: var(--ds-text-0); font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
+  pointer-events: none; visibility: hidden; opacity: 0; transition: opacity var(--ds-t-hover);
+}
+.ds-tip.show { visibility: visible; opacity: 1; }
+`;
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+// Fills a .ds-panel-foot. Each side is a list of [keys, label], such as [['Esc'], 'Close'].
+function footer(node, left, right) {
+  const side = (hints) => {
+    const group = el('span', 'ds-hints');
+    hints.forEach(([keys, label]) => {
+      const hint = el('span', 'ds-hint');
+      keys.forEach((k) => hint.appendChild(el('kbd', 'ds-kbd', k)));
+      hint.append(label);
+      group.appendChild(hint);
+    });
+    return group;
+  };
+  node.replaceChildren(side(left), side(right));
+}
+const TIP = { node: null, text: null, host: null, timer: 0 };
+
+function hideTip() {
+  clearTimeout(TIP.timer);
+  TIP.host = null;
+  if (!TIP.node) return;
+  TIP.node.classList.remove('show');
+  if (TIP.node.hidePopover) { try { TIP.node.hidePopover(); } catch (e) { /* already closed */ } }
+}
+
+function showTip(host, attr) {
+  const text = host.getAttribute(attr);
+  if (!text || !host.isConnected) return;
+  if (!TIP.node) {
+    TIP.node = el('div', 'ds-tip ds-root');
+    TIP.node.setAttribute('popover', 'manual');
+    TIP.node.setAttribute('aria-hidden', 'true'); // the control has its own label
+    TIP.text = TIP.node.appendChild(document.createTextNode(''));
+  }
+  const n = TIP.node;
+  if (!n.isConnected) document.body.appendChild(n);
+  TIP.text.data = text; // Realbooru watches the page for added nodes; new text in the same node is not one
+  // The top layer keeps it above everything, also when a video is full screen.
+  if (n.showPopover) { try { n.showPopover(); } catch (e) { /* older browser: the z-index has to do */ } }
+  const r = host.getBoundingClientRect(), width = document.documentElement.clientWidth;
+  const above = r.top - n.offsetHeight - 8;
+  n.style.left = Math.max(8, Math.min(r.left + r.width / 2 - n.offsetWidth / 2, width - n.offsetWidth - 8)) + 'px';
+  n.style.top = (above >= 8 ? above : r.bottom + 8) + 'px';
+  n.classList.add('show');
+}
+
+// Shows the text of the attribute after 400ms of mouse hover or keyboard focus. Call it once; not for touch layouts.
+function bindTips(attr) {
+  const aim = (target) => {
+    const host = target && target.closest ? target.closest('[' + attr + ']') : null;
+    if (host === TIP.host) return;
+    hideTip();
+    if (!host) return;
+    TIP.host = host;
+    TIP.timer = setTimeout(() => showTip(host, attr), 400);
+  };
+  document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') aim(e.target); }, true);
+  document.documentElement.addEventListener('pointerleave', hideTip);
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('[' + attr + ']:focus-visible')) aim(e.target); }, true);
+  document.addEventListener('focusout', hideTip, true);
+  // Not 'scroll': a page that scrolls by itself under a still pointer would swallow the tooltip.
+  ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
+}
+return { VERSION, CSS, el, footer, bindTips, hideTip };
+})();
   /* ==========================================================================
    * settings
    * ======================================================================== */
@@ -971,51 +1174,56 @@
     const fontStack = fontStackFor(settings.fontFamily);
     return `
 :root {
-  --rb-accent: ${settings.accentColor};
-  --rb-on-accent: #111;
-  --rb-mo: ${100 / (Number(settings.motionSpeed) || 100)};
-  --rb-font: ${fontStack};
+  /* User settings go to the shared tokens. The --rb-* names below are old names for them; the values live in 02-enhancer-ui.js. */
+  --ds-accent: ${settings.accentColor};
+  --rb-accent: var(--ds-accent);
+  --rb-on-accent: var(--ds-on-accent);
+  --ds-mo: ${100 / (Number(settings.motionSpeed) || 100)};
+  --rb-mo: var(--ds-mo);
+  --ds-font: ${fontStack};
+  --rb-font: var(--ds-font);
   --rb-logo-font: ${logo[1]};
   --rb-logo-weight: ${logo[2]};
-  --rb-bg-input: #0f0f14;
-  --rb-bg-0: #0f0f0f;
-  --rb-bg-1: #161616;
-  --rb-bg-2: #1a1a1a;
-  --rb-bg-3: #262626;
-  --rb-line-1: #2a2a2a;
-  --rb-line-2: #333;
-  --rb-line-3: #3a3a3a;
-  --rb-line-glass: rgba(255,255,255,.10);
-  --rb-line-glass-strong: rgba(255,255,255,.14);
-  --rb-text-0: #fff;
-  --rb-text-1: #ddd;
-  --rb-text-2: #bbb;
-  --rb-text-3: #9a9aa6;
-  --rb-text-4: #888;
-  --rb-text-5: #666;
-  --rb-pink: #f472b6;
-  --rb-pink-tint: rgba(236,72,153,.20);
-  --rb-gold: #facc15;
+  --rb-bg-input: var(--ds-bg-input);
+  --rb-bg-0: var(--ds-bg-0);
+  --rb-bg-1: var(--ds-bg-1);
+  --rb-bg-2: var(--ds-bg-2);
+  --rb-bg-3: var(--ds-bg-3);
+  --rb-line-1: var(--ds-line-1);
+  --rb-line-2: var(--ds-line-2);
+  --rb-line-3: var(--ds-line-3);
+  --rb-line-glass: var(--ds-line-glass);
+  --rb-line-glass-strong: var(--ds-line-glass-strong);
+  --rb-text-0: var(--ds-text-0);
+  --rb-text-1: var(--ds-text-1);
+  --rb-text-2: var(--ds-text-2);
+  --rb-text-3: var(--ds-text-3);
+  --rb-text-4: var(--ds-text-4);
+  --rb-text-5: var(--ds-text-5);
+  --rb-pink: var(--ds-pink);
+  --rb-pink-tint: var(--ds-pink-tint);
+  --rb-gold: var(--ds-gold);
   /* Tag types. Mirrors the site's classes: a.model, a.tag-type-*. Edit here to retheme. */
-  --rb-tag-model: #ffdf80;
-  --rb-tag-artist: #ff99c7;
-  --rb-tag-copyright: #d258ff;
-  --rb-tag-character: #4aff26;
-  --rb-tag-meta: #ff9000;
-  --rb-tag-general: #ff3b3b;
+  --rb-tag-model: var(--ds-cat-1);
+  --rb-tag-artist: var(--ds-cat-2);
+  --rb-tag-copyright: var(--ds-cat-3);
+  --rb-tag-character: var(--ds-cat-4);
+  --rb-tag-meta: var(--ds-cat-5);
+  --rb-tag-general: var(--ds-cat-6);
   /* Detail card */
-  --rb-card-w: min(400px, 92vw);
-  --rb-card-gap: 16px;
-  --rb-card-r: 20px;
-  --rb-r-pill: 999px;
-  --rb-r-panel: 14px;
-  --rb-r-lg: 12px;
-  --rb-r-sm: 8px;
-  --rb-shadow-panel: 0 24px 64px rgba(0,0,0,.8);
-  --rb-shadow-tip: 0 8px 24px rgba(0,0,0,.5);
-  --rb-blur: ${Number(settings.searchBgBlur) || 12}px;
-  --rb-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --rb-z-top: 2147483647;
+  --rb-card-w: var(--ds-card-w);
+  --rb-card-gap: var(--ds-card-gap);
+  --rb-card-r: var(--ds-r-card);
+  --rb-r-pill: var(--ds-r-pill);
+  --rb-r-panel: var(--ds-r-panel);
+  --rb-r-lg: var(--ds-r-lg);
+  --rb-r-sm: var(--ds-r-sm);
+  --rb-shadow-panel: var(--ds-shadow-panel);
+  --rb-shadow-tip: var(--ds-shadow-tip);
+  --ds-blur: ${Number(settings.searchBgBlur) || 12}px;
+  --rb-blur: var(--ds-blur);
+  --rb-ease: var(--ds-ease);
+  --rb-z-top: var(--ds-z-top);
   --rb-debug-blur: ${Math.max(0, Number(settings.debugBlurPx) || 0)}px;
 }`;
   }
@@ -1137,11 +1345,6 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
   padding: 4px 11px; border-radius: var(--rb-r-pill);
 }
 .rb-counter-hint { display: inline-flex; align-items: center; gap: 6px; }
-.rb-counter-hint kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 6px; background: var(--rb-bg-3); border: 1px solid var(--rb-line-2);
-  border-bottom-width: 2px; color: var(--rb-text-1); font: 600 11px/1 var(--rb-font);
-}
 .rb-counter-sep { width: 1px; height: 14px; background: var(--rb-line-glass-strong); }
 @media (max-width: 640px) { .rb-counter-hint.rb-opt { display: none; } }
 
@@ -1169,15 +1372,6 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
   background: #7f1d1d; border-color: #ef4444; color: #fff;
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
-
-/* ---------- Tooltip (setTip) ---------- */
-.rb-tip, .rb-tip[popover] {
-  position: fixed; inset: auto; z-index: var(--rb-z-top); box-sizing: border-box; width: max-content; max-width: 240px; height: auto; margin: 0;
-  padding: 7px 11px; border-radius: 10px; background: rgba(20,20,26,.97); border: 1px solid var(--rb-line-glass); box-shadow: var(--rb-shadow-tip);
-  color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
-  pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .15s;
-}
-.rb-tip.show { visibility: visible; opacity: 1; }
 
 /* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
@@ -1216,11 +1410,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-tip, .rb-souls, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-tip, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }
@@ -1325,7 +1519,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-info-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rb-info-keys { margin-top: 14px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--rb-text-2); }
 .rb-info-keys .k { display: flex; gap: 4px; }
-.rb-info-keys kbd { padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid var(--rb-line-glass); font: 600 11px var(--rb-font); color: #fff; }
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }
@@ -1649,17 +1842,6 @@ body:has(.rb-info-open) .rb-toast { right: calc(var(--rb-card-w) + var(--rb-card
 .rb-pal-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .rb-pal-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; box-sizing: border-box; }
 .rb-pal-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--rb-accent); }
-.rb-pal-foot {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 8px 14px; border-top: 1px solid var(--rb-line-1);
-  font-size: 12px; color: var(--rb-text-4);
-}
-.rb-pal-foot kbd {
-  display: inline-block; min-width: 22px; text-align: center;
-  font: 600 11px/1.2 monospace; color: #fff;
-  background: #222; border: 1px solid #444; border-bottom-width: 2px;
-  border-radius: 5px; padding: 2px 5px; margin: 0 2px;
-}
 `;
 
   /* ==========================================================================
@@ -1700,11 +1882,6 @@ html.rb-site .rb-hdr {
   color: var(--rb-text-3); cursor: pointer;
 }
 .rb-hkbd:hover { border-color: var(--rb-accent); }
-.rb-hkbd kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box;
-  border-radius: 6px; background: var(--rb-bg-3); border: 1px solid var(--rb-line-2); border-bottom-width: 2px;
-  color: var(--rb-text-1); font: 600 11px/1 var(--rb-font);
-}
 @media (max-width: 720px) { .rb-hkbd { display: none; } }
 .rb-menu {
   position: absolute; top: 68px; left: 20px; width: 380px; max-width: calc(100vw - 40px); box-sizing: border-box;
@@ -2301,7 +2478,7 @@ html.rb-mobile #rb-pal.rb-drill .rb-pal-prefixes,
 html.rb-mobile #rb-pal.rb-drill .rb-pal-mode,
 html.rb-mobile #rb-pal.rb-drill #rb-pal-input { display: none; }
 html.rb-mobile #rb-pal.rb-drill .rb-pal-detail { display: block; }
-html.rb-mobile .rb-pal-foot { display: none; }
+html.rb-mobile .ds-panel-foot { display: none; }
 .rb-pal-back, .rb-pal-x {
   width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent;
   color: var(--rb-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
@@ -2581,7 +2758,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       node.id = 'rb-enhancer-css';
       document.head.appendChild(node);
     }
-    node.textContent = rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + CSS_FEED + (MOBILE ? CSS_MOBILE : '');
+    node.textContent = DS.CSS + rootCss() + CSS_BASE + CSS_PAL + CSS_SITE + CSS_DRAWER + CSS_MO + CSS_FEED + (MOBILE ? CSS_MOBILE : '');
     loadWebFonts(false);
     loadCustomFonts();
   }
@@ -2598,6 +2775,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       document.head.appendChild(m);
     }
     root.classList.toggle('rb-reduce-motion', !!settings.reduceMotion);
+    root.classList.toggle('ds-reduce-motion', !!settings.reduceMotion);
     root.classList.toggle('rb-no-badges', !settings.showBadges);
     root.classList.toggle('rb-debug-blur', !!settings.debugBlur);
     root.classList.toggle('rb-site', !!settings.siteTheme);
@@ -2731,56 +2909,13 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   /* ==========================================================================
    * tooltip: replaces the browser's own title= tooltips
    * ======================================================================== */
-  const TIP = { node: null, text: null, host: null, timer: 0 };
-
   // The label also names controls that have no visible text of their own.
   function setTip(node, text) {
     node.setAttribute('data-rb-tip', text);
     node.setAttribute('aria-label', text);
   }
-  function hideTip() {
-    clearTimeout(TIP.timer);
-    TIP.host = null;
-    if (!TIP.node) return;
-    TIP.node.classList.remove('show');
-    if (TIP.node.hidePopover) { try { TIP.node.hidePopover(); } catch (e) { /* already closed */ } }
-  }
-  function showTip(host) {
-    if (!host.isConnected) return;
-    if (!TIP.node) {
-      TIP.node = el('div', 'rb-tip rb-root');
-      TIP.node.setAttribute('popover', 'manual');
-      TIP.node.setAttribute('aria-hidden', 'true');
-      TIP.text = document.createTextNode('');
-      TIP.node.appendChild(TIP.text);
-      document.body.appendChild(TIP.node);
-    }
-    const n = TIP.node;
-    TIP.text.data = host.getAttribute('data-rb-tip');
-    // The top layer keeps it above the viewer, also when a video is full screen.
-    if (n.showPopover) { try { n.showPopover(); } catch (e) { /* older browser: z-index fallback */ } }
-    const r = host.getBoundingClientRect();
-    const x = r.left + r.width / 2 - n.offsetWidth / 2;
-    const above = r.top - n.offsetHeight - 8;
-    n.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - n.offsetWidth - 8)) + 'px';
-    n.style.top = (above >= 8 ? above : r.bottom + 8) + 'px';
-    n.classList.add('show');
-  }
   function bindTips() {
-    if (MOBILE) return;
-    const aim = (e) => {
-      const host = e.target.closest && e.target.closest('[data-rb-tip]');
-      if (host === TIP.host) return;
-      hideTip();
-      if (!host) return;
-      TIP.host = host;
-      TIP.timer = setTimeout(() => showTip(host), 400);
-    };
-    document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') aim(e); }, true);
-    document.documentElement.addEventListener('pointerleave', hideTip);
-    document.addEventListener('focusin', (e) => { if (e.target.matches('[data-rb-tip]:focus-visible')) aim(e); }, true);
-    document.addEventListener('focusout', hideTip, true);
-    ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
+    if (!MOBILE) DS.bindTips('data-rb-tip');
   }
 
   function consume(e) {
@@ -3129,7 +3264,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     hints.forEach(([keys, label, cls]) => {
       nodes.push(el('span', 'rb-counter-sep'));
       const h = el('span', 'rb-counter-hint' + (cls ? ' ' + cls : ''));
-      keys.forEach((k) => h.appendChild(el('kbd', null, k)));
+      keys.forEach((k) => h.appendChild(el('kbd', 'ds-kbd', k)));
       h.appendChild(el('span', null, label));
       nodes.push(h);
     });
@@ -8412,7 +8547,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     keys.hidden = true;
     SHORTCUTS.forEach(([ks, label]) => {
       const k = el('span', 'k');
-      ks.forEach((x) => k.appendChild(el('kbd', null, x)));
+      ks.forEach((x) => k.appendChild(el('kbd', 'ds-kbd', x)));
       keys.append(k, el('span', null, label));
     });
     [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData], ['Keyboard shortcuts', () => { keys.hidden = !keys.hidden; }]].forEach(([label, fn]) => {
@@ -8875,10 +9010,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
           <div class="rb-pal-list" id="rb-pal-list" role="listbox"></div>
           <div class="rb-pal-detail" id="rb-pal-detail"></div>
         </div>
-        <div class="rb-pal-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Backspace</kbd> exit mode</span>
-          <span><kbd>Esc</kbd> close</span>
-        </div>
+        <div class="ds-panel-foot"></div>
       </div>`;
     document.body.appendChild(backdrop);
 
@@ -8888,6 +9020,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.detail = backdrop.querySelector('#rb-pal-detail');
     PAL.chip = backdrop.querySelector('#rb-pal-chip');
     PAL.modeIco = backdrop.querySelector('#rb-pal-mode');
+    PAL.foot = backdrop.querySelector('.ds-panel-foot');
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
@@ -9118,7 +9251,28 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     if (!MOBILE) nameIn.focus();
   }
 
+  // What Enter does on a row, for the footer.
+  function enterLabel(r) {
+    if (!r) return !PAL.mode || PAL.mode === '/' ? 'Search' : '';
+    if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
+    if (r.kind === 'suggest') return 'Complete';
+    if (r.kind === 'link') return 'Search';
+    if (r.kind !== 'cmd') return '';
+    if (typeof r.toggle === 'boolean') return 'Toggle';
+    if (r.seg) return 'Change';
+    if (r.chevron) return 'Open';
+    if (String(r.id).startsWith('back')) return 'Back';
+    return PAL.settingsView ? 'Select' : 'Run';
+  }
+
+  function renderFoot(row) {
+    const left = [[['\u2191', '\u2193'], 'Move']], label = enterLabel(row);
+    if (label) left.push([['Enter'], label]);
+    DS.footer(PAL.foot, left, [[['Esc'], 'Close']]);
+  }
+
   function renderDetail(row) {
+    renderFoot(row);
     const d = PAL.detail;
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
@@ -9644,7 +9798,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const kbd = el('button', 'rb-hkbd');
     kbd.type = 'button';
     kbd.setAttribute('aria-label', 'Command palette');
-    kbd.append(iconNode(MOBILE ? 'cmd' : 'search', MOBILE ? 18 : 14), el('kbd', null, 'Shift'), el('kbd', null, 'Space'));
+    kbd.append(iconNode(MOBILE ? 'cmd' : 'search', MOBILE ? 18 : 14), el('kbd', 'ds-kbd', 'Shift'), el('kbd', 'ds-kbd', 'Space'));
     kbd.addEventListener('click', openPalette);
     const fav = btn('', 'Favorites', 'heart', 'a');
     fav.href = favHref;

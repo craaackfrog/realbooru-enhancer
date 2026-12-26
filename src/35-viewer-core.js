@@ -339,7 +339,7 @@
     hints.forEach(([keys, label, cls]) => {
       nodes.push(el('span', 'rb-counter-sep'));
       const h = el('span', 'rb-counter-hint' + (cls ? ' ' + cls : ''));
-      keys.forEach((k) => h.appendChild(el('kbd', null, k)));
+      keys.forEach((k) => h.appendChild(el('kbd', 'ds-kbd', k)));
       h.appendChild(el('span', null, label));
       nodes.push(h);
     });

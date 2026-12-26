@@ -65,51 +65,56 @@
     const fontStack = fontStackFor(settings.fontFamily);
     return `
 :root {
-  --rb-accent: ${settings.accentColor};
-  --rb-on-accent: #111;
-  --rb-mo: ${100 / (Number(settings.motionSpeed) || 100)};
-  --rb-font: ${fontStack};
+  /* User settings go to the shared tokens. The --rb-* names below are old names for them; the values live in 02-enhancer-ui.js. */
+  --ds-accent: ${settings.accentColor};
+  --rb-accent: var(--ds-accent);
+  --rb-on-accent: var(--ds-on-accent);
+  --ds-mo: ${100 / (Number(settings.motionSpeed) || 100)};
+  --rb-mo: var(--ds-mo);
+  --ds-font: ${fontStack};
+  --rb-font: var(--ds-font);
   --rb-logo-font: ${logo[1]};
   --rb-logo-weight: ${logo[2]};
-  --rb-bg-input: #0f0f14;
-  --rb-bg-0: #0f0f0f;
-  --rb-bg-1: #161616;
-  --rb-bg-2: #1a1a1a;
-  --rb-bg-3: #262626;
-  --rb-line-1: #2a2a2a;
-  --rb-line-2: #333;
-  --rb-line-3: #3a3a3a;
-  --rb-line-glass: rgba(255,255,255,.10);
-  --rb-line-glass-strong: rgba(255,255,255,.14);
-  --rb-text-0: #fff;
-  --rb-text-1: #ddd;
-  --rb-text-2: #bbb;
-  --rb-text-3: #9a9aa6;
-  --rb-text-4: #888;
-  --rb-text-5: #666;
-  --rb-pink: #f472b6;
-  --rb-pink-tint: rgba(236,72,153,.20);
-  --rb-gold: #facc15;
+  --rb-bg-input: var(--ds-bg-input);
+  --rb-bg-0: var(--ds-bg-0);
+  --rb-bg-1: var(--ds-bg-1);
+  --rb-bg-2: var(--ds-bg-2);
+  --rb-bg-3: var(--ds-bg-3);
+  --rb-line-1: var(--ds-line-1);
+  --rb-line-2: var(--ds-line-2);
+  --rb-line-3: var(--ds-line-3);
+  --rb-line-glass: var(--ds-line-glass);
+  --rb-line-glass-strong: var(--ds-line-glass-strong);
+  --rb-text-0: var(--ds-text-0);
+  --rb-text-1: var(--ds-text-1);
+  --rb-text-2: var(--ds-text-2);
+  --rb-text-3: var(--ds-text-3);
+  --rb-text-4: var(--ds-text-4);
+  --rb-text-5: var(--ds-text-5);
+  --rb-pink: var(--ds-pink);
+  --rb-pink-tint: var(--ds-pink-tint);
+  --rb-gold: var(--ds-gold);
   /* Tag types. Mirrors the site's classes: a.model, a.tag-type-*. Edit here to retheme. */
-  --rb-tag-model: #ffdf80;
-  --rb-tag-artist: #ff99c7;
-  --rb-tag-copyright: #d258ff;
-  --rb-tag-character: #4aff26;
-  --rb-tag-meta: #ff9000;
-  --rb-tag-general: #ff3b3b;
+  --rb-tag-model: var(--ds-cat-1);
+  --rb-tag-artist: var(--ds-cat-2);
+  --rb-tag-copyright: var(--ds-cat-3);
+  --rb-tag-character: var(--ds-cat-4);
+  --rb-tag-meta: var(--ds-cat-5);
+  --rb-tag-general: var(--ds-cat-6);
   /* Detail card */
-  --rb-card-w: min(400px, 92vw);
-  --rb-card-gap: 16px;
-  --rb-card-r: 20px;
-  --rb-r-pill: 999px;
-  --rb-r-panel: 14px;
-  --rb-r-lg: 12px;
-  --rb-r-sm: 8px;
-  --rb-shadow-panel: 0 24px 64px rgba(0,0,0,.8);
-  --rb-shadow-tip: 0 8px 24px rgba(0,0,0,.5);
-  --rb-blur: ${Number(settings.searchBgBlur) || 12}px;
-  --rb-ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --rb-z-top: 2147483647;
+  --rb-card-w: var(--ds-card-w);
+  --rb-card-gap: var(--ds-card-gap);
+  --rb-card-r: var(--ds-r-card);
+  --rb-r-pill: var(--ds-r-pill);
+  --rb-r-panel: var(--ds-r-panel);
+  --rb-r-lg: var(--ds-r-lg);
+  --rb-r-sm: var(--ds-r-sm);
+  --rb-shadow-panel: var(--ds-shadow-panel);
+  --rb-shadow-tip: var(--ds-shadow-tip);
+  --ds-blur: ${Number(settings.searchBgBlur) || 12}px;
+  --rb-blur: var(--ds-blur);
+  --rb-ease: var(--ds-ease);
+  --rb-z-top: var(--ds-z-top);
   --rb-debug-blur: ${Math.max(0, Number(settings.debugBlurPx) || 0)}px;
 }`;
   }
@@ -231,11 +236,6 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
   padding: 4px 11px; border-radius: var(--rb-r-pill);
 }
 .rb-counter-hint { display: inline-flex; align-items: center; gap: 6px; }
-.rb-counter-hint kbd {
-  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
-  border-radius: 6px; background: var(--rb-bg-3); border: 1px solid var(--rb-line-2);
-  border-bottom-width: 2px; color: var(--rb-text-1); font: 600 11px/1 var(--rb-font);
-}
 .rb-counter-sep { width: 1px; height: 14px; background: var(--rb-line-glass-strong); }
 @media (max-width: 640px) { .rb-counter-hint.rb-opt { display: none; } }
 
@@ -263,15 +263,6 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
   background: #7f1d1d; border-color: #ef4444; color: #fff;
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
-
-/* ---------- Tooltip (setTip) ---------- */
-.rb-tip, .rb-tip[popover] {
-  position: fixed; inset: auto; z-index: var(--rb-z-top); box-sizing: border-box; width: max-content; max-width: 240px; height: auto; margin: 0;
-  padding: 7px 11px; border-radius: 10px; background: rgba(20,20,26,.97); border: 1px solid var(--rb-line-glass); box-shadow: var(--rb-shadow-tip);
-  color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
-  pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .15s;
-}
-.rb-tip.show { visibility: visible; opacity: 1; }
 
 /* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
@@ -310,11 +301,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-tip, .rb-souls, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-tip, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }
@@ -419,7 +410,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-info-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .rb-info-keys { margin-top: 14px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--rb-text-2); }
 .rb-info-keys .k { display: flex; gap: 4px; }
-.rb-info-keys kbd { padding: 2px 7px; border-radius: 6px; background: rgba(255,255,255,.08); border: 1px solid var(--rb-line-glass); font: 600 11px var(--rb-font); color: #fff; }
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }

@@ -233,16 +233,5 @@ body:has(.rb-info-open) .rb-toast { right: calc(var(--rb-card-w) + var(--rb-card
 .rb-pal-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .rb-pal-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; box-sizing: border-box; }
 .rb-pal-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--rb-accent); }
-.rb-pal-foot {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 12px; padding: 8px 14px; border-top: 1px solid var(--rb-line-1);
-  font-size: 12px; color: var(--rb-text-4);
-}
-.rb-pal-foot kbd {
-  display: inline-block; min-width: 22px; text-align: center;
-  font: 600 11px/1.2 monospace; color: #fff;
-  background: #222; border: 1px solid #444; border-bottom-width: 2px;
-  border-radius: 5px; padding: 2px 5px; margin: 0 2px;
-}
 `;
 

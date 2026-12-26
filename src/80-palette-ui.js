@@ -24,10 +24,7 @@
           <div class="rb-pal-list" id="rb-pal-list" role="listbox"></div>
           <div class="rb-pal-detail" id="rb-pal-detail"></div>
         </div>
-        <div class="rb-pal-foot">
-          <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Backspace</kbd> exit mode</span>
-          <span><kbd>Esc</kbd> close</span>
-        </div>
+        <div class="ds-panel-foot"></div>
       </div>`;
     document.body.appendChild(backdrop);
 
@@ -37,6 +34,7 @@
     PAL.detail = backdrop.querySelector('#rb-pal-detail');
     PAL.chip = backdrop.querySelector('#rb-pal-chip');
     PAL.modeIco = backdrop.querySelector('#rb-pal-mode');
+    PAL.foot = backdrop.querySelector('.ds-panel-foot');
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
@@ -267,7 +265,28 @@
     if (!MOBILE) nameIn.focus();
   }
 
+  // What Enter does on a row, for the footer.
+  function enterLabel(r) {
+    if (!r) return !PAL.mode || PAL.mode === '/' ? 'Search' : '';
+    if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
+    if (r.kind === 'suggest') return 'Complete';
+    if (r.kind === 'link') return 'Search';
+    if (r.kind !== 'cmd') return '';
+    if (typeof r.toggle === 'boolean') return 'Toggle';
+    if (r.seg) return 'Change';
+    if (r.chevron) return 'Open';
+    if (String(r.id).startsWith('back')) return 'Back';
+    return PAL.settingsView ? 'Select' : 'Run';
+  }
+
+  function renderFoot(row) {
+    const left = [[['\u2191', '\u2193'], 'Move']], label = enterLabel(row);
+    if (label) left.push([['Enter'], label]);
+    DS.footer(PAL.foot, left, [[['Esc'], 'Close']]);
+  }
+
   function renderDetail(row) {
+    renderFoot(row);
     const d = PAL.detail;
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
