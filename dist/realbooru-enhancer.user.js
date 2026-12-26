@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.4
+// @version      1.59.5
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.4';
+  const VERSION = '1.59.5';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -9498,10 +9498,11 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   // One highlight pill that slides between rows instead of each row lighting up on its own.
   function placeHl(animate) {
     const list = PAL.list;
-    if (!list || moOff()) return;
+    if (!list) return;
     const sel = list.querySelector('.rb-pal-row.sel');
     let hl = list.querySelector('.rb-pal-hl');
-    if (!sel) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
+    // Without motion the row paints its own background.
+    if (!sel || moOff()) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
     if (!hl) { hl = el('div', 'rb-pal-hl'); list.insertBefore(hl, list.firstChild); animate = false; }
     list.classList.add('rb-hl-on');
     if (!animate) hl.style.transition = 'none';

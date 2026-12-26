@@ -512,10 +512,11 @@
   // One highlight pill that slides between rows instead of each row lighting up on its own.
   function placeHl(animate) {
     const list = PAL.list;
-    if (!list || moOff()) return;
+    if (!list) return;
     const sel = list.querySelector('.rb-pal-row.sel');
     let hl = list.querySelector('.rb-pal-hl');
-    if (!sel) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
+    // Without motion the row paints its own background.
+    if (!sel || moOff()) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
     if (!hl) { hl = el('div', 'rb-pal-hl'); list.insertBefore(hl, list.firstChild); animate = false; }
     list.classList.add('rb-hl-on');
     if (!animate) hl.style.transition = 'none';
