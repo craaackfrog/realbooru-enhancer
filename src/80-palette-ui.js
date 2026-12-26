@@ -12,7 +12,7 @@
       <div id="rb-pal" role="dialog" aria-label="Command palette">
         <div class="rb-pal-head">
           <span class="rb-pal-mode" id="rb-pal-mode"></span>
-          <input id="rb-pal-input" type="text" placeholder="Search this page, or type / > * for modes…" autocomplete="off" spellcheck="false">
+          <input id="rb-pal-input" type="text" placeholder="Search, or type / &gt; * to pick a mode" autocomplete="off" spellcheck="false">
           <span class="rb-pal-chip" id="rb-pal-chip" hidden></span>
         </div>
         <div class="rb-pal-prefixes" id="rb-pal-prefixes">

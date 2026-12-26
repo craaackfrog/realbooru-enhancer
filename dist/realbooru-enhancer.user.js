@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.2
+// @version      1.59.3
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.2';
+  const VERSION = '1.59.3';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1420,8 +1420,8 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   background: rgba(0,0,0,.5);
   backdrop-filter: blur(var(--rb-blur)); -webkit-backdrop-filter: blur(var(--rb-blur));
   display: flex; align-items: flex-start; justify-content: center;
-  /* 802px = full palette (778px) + 24px bottom gap: short windows move it up first, then shrink its body. */
-  box-sizing: border-box; padding: clamp(24px, calc(100vh - 802px), 16vh) 0 24px;
+  /* 805px = full palette (781px) + 24px bottom gap: short windows move it up first, then shrink its body. */
+  box-sizing: border-box; padding: clamp(24px, calc(100vh - 805px), 16vh) 0 24px;
   visibility: hidden; opacity: 0;
   transition: opacity .3s var(--rb-ease), visibility 0s linear .3s;
 }
@@ -1439,28 +1439,35 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   display: flex; align-items: center; gap: 10px;
   padding: 12px 14px; border-bottom: 1px solid var(--rb-line-1);
 }
-.rb-pal-mode { color: var(--rb-accent); display: flex; flex: none; }
+/* !important: on the live site the icon came out white, not in the accent. */
+.rb-pal-mode, .rb-pal-mode svg { color: var(--rb-accent) !important; }
+.rb-pal-mode { display: flex; flex: none; }
 #rb-pal-input {
   flex: 1; min-width: 0; background: transparent; border: none;
-  color: var(--rb-text-1); font-size: 17px; padding: 6px 0; outline: none;
+  color: #eee; font-size: 17px; padding: 6px 0; outline: none;
 }
 #rb-pal-input::placeholder { color: var(--rb-text-5); }
 .rb-pal-chip {
-  font-size: 12px; color: var(--rb-text-1); background: var(--rb-bg-3);
+  display: inline-flex; align-items: center; flex: none;
+  height: 28px; box-sizing: border-box; padding: 0 12px;
+  font-size: 12px; font-weight: 500; color: var(--rb-text-1); background: var(--rb-bg-3);
   border: 1px solid var(--rb-line-3); border-radius: var(--rb-r-pill);
-  padding: 3px 10px; flex: none;
 }
 .rb-pal-chip[hidden] { display: none; }
 .rb-pal-prefixes { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--rb-line-1); }
 .rb-pal-prefixes[hidden] { display: none; }
 .rb-pal-prefixes button {
-  background: #1b1b1b; border: 1px solid var(--rb-line-2); color: #aaa;
-  border-radius: 8px; padding: 4px 10px; font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 28px; box-sizing: border-box; padding: 0 12px;
+  background: var(--rb-bg-3); border: 1px solid var(--rb-line-3); color: var(--rb-text-1);
+  border-radius: var(--rb-r-pill); font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  transition: border-color .18s, color .18s, background .18s;
 }
-.rb-pal-prefixes button b { color: var(--rb-accent); font-weight: 600; margin-right: 6px; }
-.rb-pal-prefixes button:hover, .rb-pal-prefixes button.on {
-  border-color: var(--rb-accent); color: #fff;
-  background: color-mix(in srgb, var(--rb-accent) 18%, #1b1b1b);
+.rb-pal-prefixes button b { color: var(--rb-accent); font-weight: 600; }
+.rb-pal-prefixes button:hover { border-color: var(--rb-accent); color: #fff; }
+.rb-pal-prefixes button.on {
+  border-color: color-mix(in srgb, var(--rb-accent) 60%, transparent); color: #fff;
+  background: color-mix(in srgb, var(--rb-accent) 22%, transparent);
 }
 .rb-pal-body { flex: 0 1 640px; display: grid; grid-template: minmax(0, 1fr) / 430px 1fr; min-height: 0; }
 .rb-pal-list {
@@ -8856,7 +8863,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       <div id="rb-pal" role="dialog" aria-label="Command palette">
         <div class="rb-pal-head">
           <span class="rb-pal-mode" id="rb-pal-mode"></span>
-          <input id="rb-pal-input" type="text" placeholder="Search this page, or type / > * for modes…" autocomplete="off" spellcheck="false">
+          <input id="rb-pal-input" type="text" placeholder="Search, or type / &gt; * to pick a mode" autocomplete="off" spellcheck="false">
           <span class="rb-pal-chip" id="rb-pal-chip" hidden></span>
         </div>
         <div class="rb-pal-prefixes" id="rb-pal-prefixes">
