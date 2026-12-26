@@ -128,7 +128,7 @@
     const btn = (ico, title, fn) => {
       const b = el('button', 'rb-vp-btn');
       b.type = 'button';
-      b.title = title;
+      setTip(b, title);
       b.appendChild(iconNode(ico, 18));
       b.addEventListener('click', (e) => { e.stopPropagation(); fn(); b.blur(); });
       return b;
@@ -146,8 +146,8 @@
     const track = el('div', 'rb-vp-track');
     track.appendChild(rail);
 
-    const playBtn = btn('play', 'Play / Pause (Space)', toggle);
-    const muteBtn = btn('volume', 'Mute (M)', mute);
+    const playBtn = btn('play', 'Play or pause', toggle);
+    const muteBtn = btn('volume', 'Mute', mute);
     const slider = el('input');
     slider.type = 'range';
     slider.min = '0';
@@ -161,7 +161,7 @@
     volBox.append(muteBtn, volWrap);
     const time = el('div', 'rb-vp-time');
     const row = el('div', 'rb-vp-row');
-    row.append(playBtn, btn('back15', 'Skip back 15 seconds (J)', () => skip(-15)), btn('fwd15', 'Skip forward 15 seconds (L)', () => skip(15)), volBox, time, el('div', 'rb-vp-grow'), btn('maximize', 'Fullscreen', fs));
+    row.append(playBtn, btn('back15', 'Back 15 seconds', () => skip(-15)), btn('fwd15', 'Forward 15 seconds', () => skip(15)), volBox, time, el('div', 'rb-vp-grow'), btn('maximize', 'Fullscreen', fs));
     const bar = el('div', 'rb-vp-bar');
     bar.append(track, row);
     wrap.append(v, bar);

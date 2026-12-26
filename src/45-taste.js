@@ -261,9 +261,7 @@
     svg.appendChild(mk('path', { d: path(P), 'fill-opacity': '.18', 'stroke-width': '1.4', pathLength: 1, class: 'rb-sig-cur' }, { fill: 'var(--rb-accent)', stroke: 'var(--rb-accent)' }));
     P.forEach((p) => {
       const c = mk('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 2.6 }, { fill: '#fff' });
-      const tt = document.createElementNS(NS, 'title');
-      tt.textContent = p[3].replace(/_/g, ' ');
-      c.appendChild(tt);
+      setTip(c, p[3].replace(/_/g, ' '));
       svg.appendChild(c);
     });
     svg.appendChild(mk('circle', { r: 1.8 }, { fill: 'var(--rb-accent)' }));
@@ -347,8 +345,7 @@
       }
       const x = el('button', 'rb-ins-x');
       x.type = 'button';
-      x.title = 'Dismiss';
-      x.setAttribute('aria-label', 'Dismiss');
+      setTip(x, 'Dismiss');
       x.appendChild(iconNode('x', 12));
       x.addEventListener('click', () => {
         insDismiss(ins.key);
@@ -464,7 +461,7 @@
       hrs.forEach((n, h) => {
         const b = el('div', 'rb-taste-hr' + (n === peak ? ' on' : ''));
         b.style.height = Math.max(4, (n / peak) * 100) + '%';
-        b.title = h + ':00 · ' + n;
+        setTip(b, h + ':00 · ' + n);
         hb.appendChild(b);
       });
       hours.appendChild(hb);

@@ -397,7 +397,7 @@
       tip.replaceChildren();
       const label = el('button', 'rb-sky-name' + (cl.isAuto ? ' rb-sky-muted' : ''), cl.label);
       label.type = 'button';
-      label.title = 'Rename constellation';
+      setTip(label, 'Rename constellation');
       label.addEventListener('click', () => beginRename(cl, label));
       tip.append(label);
       const up = cl.bot > h * 0.78;
@@ -415,7 +415,7 @@
     const focusUi = el('div', 'rb-sky-focus');
     const backBtn = el('button', 'rb-sky-back');
     backBtn.type = 'button';
-    backBtn.title = 'Back';
+    setTip(backBtn, 'Back');
     backBtn.appendChild(iconNode('back', 18));
     wrap.append(focusUi, backBtn);
     focusUi.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
@@ -446,7 +446,7 @@
       const mk = (ico, title, fn) => {
         const b = el('button', 'rb-sky-fbtn');
         b.type = 'button';
-        b.title = title;
+        setTip(b, title);
         b.appendChild(iconNode(ico, 18));
         b.addEventListener('click', fn);
         return b;

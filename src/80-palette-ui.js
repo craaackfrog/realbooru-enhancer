@@ -343,7 +343,7 @@
         const s = el('button', 'rb-pal-swatch' + (settings.accentColor.toLowerCase() === hex.toLowerCase() ? ' on' : ''));
         s.type = 'button';
         s.style.background = hex;
-        s.title = hex;
+        setTip(s, hex);
         s.addEventListener('click', (e) => {
           e.stopPropagation();
           save('accentColor', hex);

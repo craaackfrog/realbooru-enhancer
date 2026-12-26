@@ -87,7 +87,7 @@
     const l = b.querySelector('.rb-cact-label');
     const name = on ? 'Unfavorite' : 'Favorite';
     if (l) l.textContent = name;
-    b.title = name; b.setAttribute('aria-label', name);
+    setTip(b, name);
   }
 
   function enhancePost() {
@@ -119,7 +119,8 @@
       a.querySelectorAll('span').forEach((sp) => sp.replaceWith(...sp.childNodes));
       a.querySelectorAll('img').forEach((i) => i.replaceWith(iconNode(cardIcon[key], 15)));
       a.classList.add('rb-cact');
-      a.title = labels[key]; a.setAttribute('aria-label', labels[key]);
+      a.removeAttribute('title');
+      setTip(a, labels[key]);
       if (key === 'addFav') favBtn = a;
       a.appendChild(el('span', 'rb-cact-label', labels[key]));
       actions.appendChild(a);
@@ -150,7 +151,8 @@
     if (orig) {
       const wrapper = orig.parentElement;
       orig.classList.add('rb-cact');
-      orig.target = '_blank'; orig.rel = 'noopener'; orig.title = 'Original (full size)'; orig.setAttribute('aria-label', 'Original (full size)');
+      orig.target = '_blank'; orig.rel = 'noopener'; orig.removeAttribute('title');
+      setTip(orig, 'Original (full size)');
       orig.replaceChildren(iconNode('maximize', 15), el('span', 'rb-cact-label', 'Original'));
       actions.appendChild(orig);
       if (wrapper && wrapper.isConnected && !wrapper.querySelector('a')) wrapper.remove();

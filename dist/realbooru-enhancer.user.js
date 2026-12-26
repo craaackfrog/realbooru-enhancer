@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.1
+// @version      1.59.2
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.1';
+  const VERSION = '1.59.2';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -977,6 +977,7 @@
   --rb-font: ${fontStack};
   --rb-logo-font: ${logo[1]};
   --rb-logo-weight: ${logo[2]};
+  --rb-bg-input: #0f0f14;
   --rb-bg-0: #0f0f0f;
   --rb-bg-1: #161616;
   --rb-bg-2: #1a1a1a;
@@ -1169,6 +1170,15 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
+/* ---------- Tooltip (setTip) ---------- */
+.rb-tip, .rb-tip[popover] {
+  position: fixed; inset: auto; z-index: var(--rb-z-top); box-sizing: border-box; width: max-content; max-width: 240px; height: auto; margin: 0;
+  padding: 7px 11px; border-radius: 10px; background: rgba(20,20,26,.97); border: 1px solid var(--rb-line-glass); box-shadow: var(--rb-shadow-tip);
+  color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
+  pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .15s;
+}
+.rb-tip.show { visibility: visible; opacity: 1; }
+
 /* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
   position: fixed; inset: 53% 0 auto; z-index: var(--rb-z-top);
@@ -1206,11 +1216,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-tip, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-tip, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }
@@ -2711,6 +2721,61 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     arm();
   }
 
+  /* ==========================================================================
+   * tooltip: replaces the browser's own title= tooltips
+   * ======================================================================== */
+  const TIP = { node: null, text: null, host: null, timer: 0 };
+
+  // The label also names controls that have no visible text of their own.
+  function setTip(node, text) {
+    node.setAttribute('data-rb-tip', text);
+    node.setAttribute('aria-label', text);
+  }
+  function hideTip() {
+    clearTimeout(TIP.timer);
+    TIP.host = null;
+    if (!TIP.node) return;
+    TIP.node.classList.remove('show');
+    if (TIP.node.hidePopover) { try { TIP.node.hidePopover(); } catch (e) { /* already closed */ } }
+  }
+  function showTip(host) {
+    if (!host.isConnected) return;
+    if (!TIP.node) {
+      TIP.node = el('div', 'rb-tip rb-root');
+      TIP.node.setAttribute('popover', 'manual');
+      TIP.node.setAttribute('aria-hidden', 'true');
+      TIP.text = document.createTextNode('');
+      TIP.node.appendChild(TIP.text);
+      document.body.appendChild(TIP.node);
+    }
+    const n = TIP.node;
+    TIP.text.data = host.getAttribute('data-rb-tip');
+    // The top layer keeps it above the viewer, also when a video is full screen.
+    if (n.showPopover) { try { n.showPopover(); } catch (e) { /* older browser: z-index fallback */ } }
+    const r = host.getBoundingClientRect();
+    const x = r.left + r.width / 2 - n.offsetWidth / 2;
+    const above = r.top - n.offsetHeight - 8;
+    n.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - n.offsetWidth - 8)) + 'px';
+    n.style.top = (above >= 8 ? above : r.bottom + 8) + 'px';
+    n.classList.add('show');
+  }
+  function bindTips() {
+    if (MOBILE) return;
+    const aim = (e) => {
+      const host = e.target.closest && e.target.closest('[data-rb-tip]');
+      if (host === TIP.host) return;
+      hideTip();
+      if (!host) return;
+      TIP.host = host;
+      TIP.timer = setTimeout(() => showTip(host), 400);
+    };
+    document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') aim(e); }, true);
+    document.documentElement.addEventListener('pointerleave', hideTip);
+    document.addEventListener('focusin', (e) => { if (e.target.matches('[data-rb-tip]:focus-visible')) aim(e); }, true);
+    document.addEventListener('focusout', hideTip, true);
+    ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
+  }
+
   function consume(e) {
     e.preventDefault();
     e.stopPropagation();
@@ -2846,7 +2911,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const btn = (ico, title, fn) => {
       const b = el('button', 'rb-vp-btn');
       b.type = 'button';
-      b.title = title;
+      setTip(b, title);
       b.appendChild(iconNode(ico, 18));
       b.addEventListener('click', (e) => { e.stopPropagation(); fn(); b.blur(); });
       return b;
@@ -2864,8 +2929,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const track = el('div', 'rb-vp-track');
     track.appendChild(rail);
 
-    const playBtn = btn('play', 'Play / Pause (Space)', toggle);
-    const muteBtn = btn('volume', 'Mute (M)', mute);
+    const playBtn = btn('play', 'Play or pause', toggle);
+    const muteBtn = btn('volume', 'Mute', mute);
     const slider = el('input');
     slider.type = 'range';
     slider.min = '0';
@@ -2879,7 +2944,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     volBox.append(muteBtn, volWrap);
     const time = el('div', 'rb-vp-time');
     const row = el('div', 'rb-vp-row');
-    row.append(playBtn, btn('back15', 'Skip back 15 seconds (J)', () => skip(-15)), btn('fwd15', 'Skip forward 15 seconds (L)', () => skip(15)), volBox, time, el('div', 'rb-vp-grow'), btn('maximize', 'Fullscreen', fs));
+    row.append(playBtn, btn('back15', 'Back 15 seconds', () => skip(-15)), btn('fwd15', 'Forward 15 seconds', () => skip(15)), volBox, time, el('div', 'rb-vp-grow'), btn('maximize', 'Fullscreen', fs));
     const bar = el('div', 'rb-vp-bar');
     bar.append(track, row);
     wrap.append(v, bar);
@@ -3708,7 +3773,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       tip.replaceChildren();
       const label = el('button', 'rb-sky-name' + (cl.isAuto ? ' rb-sky-muted' : ''), cl.label);
       label.type = 'button';
-      label.title = 'Rename constellation';
+      setTip(label, 'Rename constellation');
       label.addEventListener('click', () => beginRename(cl, label));
       tip.append(label);
       const up = cl.bot > h * 0.78;
@@ -3726,7 +3791,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const focusUi = el('div', 'rb-sky-focus');
     const backBtn = el('button', 'rb-sky-back');
     backBtn.type = 'button';
-    backBtn.title = 'Back';
+    setTip(backBtn, 'Back');
     backBtn.appendChild(iconNode('back', 18));
     wrap.append(focusUi, backBtn);
     focusUi.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
@@ -3757,7 +3822,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       const mk = (ico, title, fn) => {
         const b = el('button', 'rb-sky-fbtn');
         b.type = 'button';
-        b.title = title;
+        setTip(b, title);
         b.appendChild(iconNode(ico, 18));
         b.addEventListener('click', fn);
         return b;
@@ -4734,9 +4799,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     svg.appendChild(mk('path', { d: path(P), 'fill-opacity': '.18', 'stroke-width': '1.4', pathLength: 1, class: 'rb-sig-cur' }, { fill: 'var(--rb-accent)', stroke: 'var(--rb-accent)' }));
     P.forEach((p) => {
       const c = mk('circle', { cx: p[0].toFixed(1), cy: p[1].toFixed(1), r: 2.6 }, { fill: '#fff' });
-      const tt = document.createElementNS(NS, 'title');
-      tt.textContent = p[3].replace(/_/g, ' ');
-      c.appendChild(tt);
+      setTip(c, p[3].replace(/_/g, ' '));
       svg.appendChild(c);
     });
     svg.appendChild(mk('circle', { r: 1.8 }, { fill: 'var(--rb-accent)' }));
@@ -4820,8 +4883,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       }
       const x = el('button', 'rb-ins-x');
       x.type = 'button';
-      x.title = 'Dismiss';
-      x.setAttribute('aria-label', 'Dismiss');
+      setTip(x, 'Dismiss');
       x.appendChild(iconNode('x', 12));
       x.addEventListener('click', () => {
         insDismiss(ins.key);
@@ -4937,7 +4999,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       hrs.forEach((n, h) => {
         const b = el('div', 'rb-taste-hr' + (n === peak ? ' on' : ''));
         b.style.height = Math.max(4, (n / peak) * 100) + '%';
-        b.title = h + ':00 · ' + n;
+        setTip(b, h + ':00 · ' + n);
         hb.appendChild(b);
       });
       hours.appendChild(hb);
@@ -4954,7 +5016,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     star.appendChild(iconNode('star', 11));
     chip.append(document.createTextNode(name.replace(/_/g, ' ')), star);
     chip.dataset.tag = canonTag(name);
-    chip.title = 'Search ' + name;
+    setTip(chip, 'Search ' + name.replace(/_/g, ' '));
     chip.classList.toggle('is-starred', isStarTag(name));
     chip.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -5420,7 +5482,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const l = b.querySelector('.rb-cact-label');
     const name = on ? 'Unfavorite' : 'Favorite';
     if (l) l.textContent = name;
-    b.title = name; b.setAttribute('aria-label', name);
+    setTip(b, name);
   }
 
   function enhancePost() {
@@ -5452,7 +5514,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       a.querySelectorAll('span').forEach((sp) => sp.replaceWith(...sp.childNodes));
       a.querySelectorAll('img').forEach((i) => i.replaceWith(iconNode(cardIcon[key], 15)));
       a.classList.add('rb-cact');
-      a.title = labels[key]; a.setAttribute('aria-label', labels[key]);
+      a.removeAttribute('title');
+      setTip(a, labels[key]);
       if (key === 'addFav') favBtn = a;
       a.appendChild(el('span', 'rb-cact-label', labels[key]));
       actions.appendChild(a);
@@ -5483,7 +5546,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (orig) {
       const wrapper = orig.parentElement;
       orig.classList.add('rb-cact');
-      orig.target = '_blank'; orig.rel = 'noopener'; orig.title = 'Original (full size)'; orig.setAttribute('aria-label', 'Original (full size)');
+      orig.target = '_blank'; orig.rel = 'noopener'; orig.removeAttribute('title');
+      setTip(orig, 'Original (full size)');
       orig.replaceChildren(iconNode('maximize', 15), el('span', 'rb-cact-label', 'Original'));
       actions.appendChild(orig);
       if (wrapper && wrapper.isConnected && !wrapper.querySelector('a')) wrapper.remove();
@@ -9123,7 +9187,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         const s = el('button', 'rb-pal-swatch' + (settings.accentColor.toLowerCase() === hex.toLowerCase() ? ' on' : ''));
         s.type = 'button';
         s.style.background = hex;
-        s.title = hex;
+        setTip(s, hex);
         s.addEventListener('click', (e) => {
           e.stopPropagation();
           save('accentColor', hex);
@@ -10237,6 +10301,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     purgeLocalFavorites();
     refreshFavCache();
     apply();
+    bindTips();
     buildFeedPage();
     buildHeader();
     enhanceSidebar();

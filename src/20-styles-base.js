@@ -71,6 +71,7 @@
   --rb-font: ${fontStack};
   --rb-logo-font: ${logo[1]};
   --rb-logo-weight: ${logo[2]};
+  --rb-bg-input: #0f0f14;
   --rb-bg-0: #0f0f0f;
   --rb-bg-1: #161616;
   --rb-bg-2: #1a1a1a;
@@ -263,6 +264,15 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-toast.rb-toast-error svg { color: #fecaca; }
 
+/* ---------- Tooltip (setTip) ---------- */
+.rb-tip, .rb-tip[popover] {
+  position: fixed; inset: auto; z-index: var(--rb-z-top); box-sizing: border-box; width: max-content; max-width: 240px; height: auto; margin: 0;
+  padding: 7px 11px; border-radius: 10px; background: rgba(20,20,26,.97); border: 1px solid var(--rb-line-glass); box-shadow: var(--rb-shadow-tip);
+  color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.35; text-align: center; overflow-wrap: anywhere;
+  pointer-events: none; visibility: hidden; opacity: 0; transition: opacity .15s;
+}
+.rb-tip.show { visibility: visible; opacity: 1; }
+
 /* ---------- Dark Souls insults ("BONFIRE LIT") ---------- */
 .rb-souls, .rb-souls[popover] {
   position: fixed; inset: 53% 0 auto; z-index: var(--rb-z-top);
@@ -300,11 +310,11 @@ html.rb-debug-blur video {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-souls, .rb-expanded,
+  .rb-modal, .rb-content-wrapper, .rb-icon-btn, .rb-toast, .rb-tip, .rb-souls, .rb-expanded,
   #rb-pal-backdrop, #rb-pal { transition: none !important; }
 }
 html.rb-reduce-motion .rb-modal, html.rb-reduce-motion .rb-modal *,
-html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
+html.rb-reduce-motion .rb-toast, html.rb-reduce-motion .rb-tip, html.rb-reduce-motion .rb-souls, html.rb-reduce-motion #rb-pal-backdrop,
 html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   transition: none !important; animation: none !important;
 }

@@ -5,7 +5,7 @@
     star.appendChild(iconNode('star', 11));
     chip.append(document.createTextNode(name.replace(/_/g, ' ')), star);
     chip.dataset.tag = canonTag(name);
-    chip.title = 'Search ' + name;
+    setTip(chip, 'Search ' + name.replace(/_/g, ' '));
     chip.classList.toggle('is-starred', isStarTag(name));
     chip.addEventListener('click', (e) => {
       e.stopPropagation();
