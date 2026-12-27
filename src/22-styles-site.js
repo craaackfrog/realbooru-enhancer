@@ -488,7 +488,6 @@ html.rb-site .rb-fav-chip {
 }
 html.rb-site .rb-fav-chip:hover { background: rgba(255,255,255,.14); }
 html.rb-site .rb-fav-chip.on { background: var(--rb-accent); color: #1a0010; font-weight: 600; }
-html.rb-site .rb-fav-hide { display: none !important; }
 @media (max-width: 760px) { html.rb-site .rb-fav-chips, html.rb-site .rb-fav-kbd { display: none; } }
 html.rb-site .rb-fav-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--rb-tile-w), 1fr)); gap: 8px; grid-auto-flow: dense;
@@ -502,6 +501,7 @@ html.rb-site .rb-fav-grid > span.thumb {
   position: relative; display: block; float: none; width: auto; height: auto; aspect-ratio: 4 / 5;
   margin: 0; padding: 0; border: 0; overflow: hidden; border-radius: 12px; background: var(--rb-bg-2);
 }
+html.rb-site .rb-fav-grid > span.thumb.rb-fav-dim { opacity: .12; filter: blur(2px) saturate(.4); transform: scale(.94); pointer-events: none; }
 html.rb-site .rb-fav-grid > span.thumb > a[id],
 html.rb-site .rb-fav-grid > span.thumb > a[href*="page=post"] { position: absolute; inset: 0; display: block; }
 html.rb-site .rb-fav-grid > span.thumb img {

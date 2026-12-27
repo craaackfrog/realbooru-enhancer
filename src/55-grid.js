@@ -17,7 +17,7 @@
   }
 
   function visibleContainers() {
-    return thumbContainers().filter((c) => !c.classList.contains('rb-hidden'));
+    return thumbContainers().filter((c) => !c.classList.contains('rb-hidden') && !c.classList.contains('rb-fav-dim'));
   }
 
   function visibleItems() {

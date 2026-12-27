@@ -339,6 +339,22 @@
       });
       return best;
     };
+    // A dragged star leans toward the nearest star it is not linked to. The wobble spring smooths the move.
+    const MAGNET = 90;
+    const magnet = (s, x, y) => {
+      const reach = MAGNET * Math.min(1, view.s);
+      let best = reach, out = [x, y];
+      stars.forEach((o) => {
+        if (o === s || edges.some((e) => (e.a === s && e.b === o) || (e.b === s && e.a === o))) return;
+        const [px, py] = pos(o);
+        const dist = Math.hypot(px - x, py - y);
+        if (dist >= best) return;
+        best = dist;
+        const pull = 0.3 * (1 - dist / reach);
+        out = [x + (px - x) * pull, y + (py - y) * pull];
+      });
+      return out;
+    };
     const thumbImg = (r) => {
       let im = imgs.get(r.id);
       if (!im) { im = new Image(); im.src = r.thumb; imgs.set(r.id, im); }
@@ -553,8 +569,9 @@
               }
             }
           }
-          starDrag.s.nx = clampTo((x - view.ox) / (w * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
-          starDrag.s.ny = clampTo((y - view.oy) / (h * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
+          const [sx, sy] = magnet(sd.s, x, y);
+          sd.s.nx = clampTo((sx - view.ox) / (w * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
+          sd.s.ny = clampTo((sy - view.oy) / (h * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
           dropTarget = null;
           let bd = 14; // linking needs a drop right on top of another star
           stars.forEach((o) => {

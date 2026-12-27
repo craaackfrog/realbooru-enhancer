@@ -43,6 +43,7 @@
     try { const m = jparse(GM_getValue(INS_OFF_KEY, '{}')); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; }
   }
   function insDismiss(key) { const m = insOff(); m[key] = 1; GM_setValue(INS_OFF_KEY, jstr(m)); cloudTouch(); }
+  function insRestore(key) { const m = insOff(); delete m[key]; GM_setValue(INS_OFF_KEY, jstr(m)); cloudTouch(); }
   function insReset() { cloudWipe([INS_OFF_KEY]); GM_deleteValue(INS_OFF_KEY); }
 
   // The favorite's own date, kept from the day you favorite it. Older favorites have no date, so dates start filling in from now.
@@ -272,7 +273,7 @@
   }
 
   // Taste: what your synced favorites say about you.
-  function renderTastePane(d) {
+  function renderTastePane(d, justScanned) {
     const items = FAVS.items;
     const root = el('div', 'rb-taste');
     d.appendChild(root);
@@ -303,19 +304,32 @@
     // Scan: the favorites list only carries part of each post's tags.
     const unscanned = items.filter((r) => !(favTagMap()[r.id] || []).length).length;
     const scanBox = el('div', 'rb-taste-scan');
+    const scanState = (cls, svg, label) => {
+      const s = el('span', 'rb-scan-state' + cls);
+      s.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"' + svg + '</svg>';
+      s.appendChild(el('span', null, label));
+      return s;
+    };
     const paintScan = () => {
-      scanBox.replaceChildren();
       if (SCAN.running) {
-        const prog = el('div', 'rb-taste-prog');
-        const fill = el('span');
-        fill.style.width = (SCAN.total ? (SCAN.done / SCAN.total) * 100 : 0) + '%';
-        prog.appendChild(fill);
-        scanBox.append(el('span', null, 'Scanning tags ' + SCAN.done + ' / ' + SCAN.total), prog);
-      } else if (unscanned) {
+        // Built once, then updated in place, so the ring glides from one step to the next.
+        if (!scanBox.querySelector('.rb-scan-ring')) {
+          scanBox.replaceChildren(el('span'), scanState('', ' class="rb-scan-ring"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="1"/>', ''));
+        }
+        const k = SCAN.total ? SCAN.done / SCAN.total : 0;
+        scanBox.firstChild.textContent = 'Scanning tags ' + SCAN.done + ' / ' + SCAN.total;
+        scanBox.querySelector('circle + circle').style.strokeDashoffset = String(1 - k);
+        scanBox.querySelector('.rb-scan-state span').textContent = Math.round(k * 100) + '%';
+        return;
+      }
+      scanBox.replaceChildren();
+      if (unscanned) {
         const go = el('button', 'rb-sky-go', 'Scan tags');
         go.type = 'button';
         go.addEventListener('click', () => { scanFavTags(); paintScan(); });
         scanBox.append(el('span', null, unscanned + ' favorites only have partial tags'), go);
+      } else if (justScanned) {
+        scanBox.append(el('span', null, 'All ' + items.length + ' favorites have full tags'), scanState(' done', '><path class="rb-scan-check" pathLength="1" d="M20 6 9 17l-5-5"/>', 'Scanned'));
       }
       scanBox.style.display = scanBox.childNodes.length ? '' : 'none';
     };
@@ -326,7 +340,7 @@
       if (SCAN.running) { paintScan(); return; }
       // Redraw after the scan loop has finished, never inside it.
       SCAN.fns.delete(onScan);
-      setTimeout(() => { if (root.isConnected) { root.remove(); renderTastePane(d); } }, 0);
+      setTimeout(() => { if (root.isConnected) { root.remove(); renderTastePane(d, true); } }, 0);
     };
     if (SCAN.running || unscanned) SCAN.fns.add(onScan);
 
@@ -334,6 +348,22 @@
     const list = el('div', 'rb-taste-list'), extra = el('div', 'rb-taste-list');
     const tools = el('div', 'rb-taste-tools');
     const tool = (label, fn) => { const b = el('button', 'rb-sky-go', label); b.type = 'button'; b.addEventListener('click', fn); tools.appendChild(b); return b; };
+    // The last dismissal can be taken back for as long as a toast stays up.
+    let undoRow = null;
+    const offerUndo = (ins, host, at) => {
+      if (undoRow) undoRow.remove();
+      const row = undoRow = el('div', 'rb-taste-ins rb-ins-undo');
+      const b = el('button', 'rb-sky-go', 'Undo');
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        insRestore(ins.key);
+        if (host === extra) row.replaceWith(card(ins)); else row.remove();
+        paint();
+      });
+      row.append(el('span', 'rb-ins-text', 'Dismissed.'), b);
+      host.insertBefore(row, host.children[at] || null);
+      setTimeout(() => row.remove(), settings.devToastMs);
+    };
     const card = (ins) => {
       const c = el('div', 'rb-taste-ins' + (ins.kind === 'verdict' ? ' rb-ins-verdict' : ''));
       c.appendChild(el('span', 'rb-ins-text', ins.text));
@@ -348,12 +378,14 @@
       setTip(x, 'Dismiss');
       x.appendChild(iconNode('x', 12));
       x.addEventListener('click', () => {
+        const host = c.parentNode, at = [...host.children].indexOf(c);
+        const gone = () => { c.remove(); paint(); offerUndo(ins, host, at); };
         insDismiss(ins.key);
-        if (moOff()) { c.remove(); paint(); return; }
+        if (moOff()) { gone(); return; }
         c.style.height = c.offsetHeight + 'px';
         void c.offsetWidth;
         c.classList.add('rb-out');
-        setTimeout(() => { c.remove(); paint(); }, 320 * moScale());
+        setTimeout(gone, 320 * moScale());
       });
       c.appendChild(x);
       return c;

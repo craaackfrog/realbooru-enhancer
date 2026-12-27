@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.6
+// @version      1.60.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.6';
+  const VERSION = '1.60.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1526,14 +1526,19 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }
-.rb-taste-prog { flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
-.rb-taste-prog span { display: block; height: 100%; background: var(--rb-accent); transition: width .2s; }
+.rb-scan-state { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; color: #fff; background: color-mix(in srgb, var(--ds-accent) 28%, transparent); font: 600 12px/1 var(--ds-font); font-variant-numeric: tabular-nums; }
+.rb-scan-state svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rb-scan-ring { transform: rotate(-90deg); }
+.rb-scan-ring circle:first-child { opacity: .25; }
+.rb-scan-ring circle + circle { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.rb-scan-state.done { background: rgba(74,222,128,.14); color: #4ade80; }
 .rb-taste-ins { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 13px; line-height: 1.45; color: #e8e8ee; }
 .rb-taste-ins .rb-sky-go { flex-shrink: 0; }
 
 .rb-taste-list { display: flex; flex-direction: column; gap: 8px; }
 .rb-taste-list:empty { display: none; }
 .rb-taste-ins .rb-ins-text { flex: 1; }
+.rb-ins-undo { padding: 6px 8px 6px 14px; font-size: 12px; color: var(--ds-text-2); }
 .rb-ins-verdict { background: rgba(255,255,255,.08); font-weight: 600; }
 .rb-ins-x { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--rb-text-3); cursor: pointer; transition: background .2s, color .2s; }
 .rb-ins-x:hover { background: rgba(255,255,255,.1); color: #fff; }
@@ -2338,7 +2343,6 @@ html.rb-site .rb-fav-chip {
 }
 html.rb-site .rb-fav-chip:hover { background: rgba(255,255,255,.14); }
 html.rb-site .rb-fav-chip.on { background: var(--rb-accent); color: #1a0010; font-weight: 600; }
-html.rb-site .rb-fav-hide { display: none !important; }
 @media (max-width: 760px) { html.rb-site .rb-fav-chips, html.rb-site .rb-fav-kbd { display: none; } }
 html.rb-site .rb-fav-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--rb-tile-w), 1fr)); gap: 8px; grid-auto-flow: dense;
@@ -2352,6 +2356,7 @@ html.rb-site .rb-fav-grid > span.thumb {
   position: relative; display: block; float: none; width: auto; height: auto; aspect-ratio: 4 / 5;
   margin: 0; padding: 0; border: 0; overflow: hidden; border-radius: 12px; background: var(--rb-bg-2);
 }
+html.rb-site .rb-fav-grid > span.thumb.rb-fav-dim { opacity: .12; filter: blur(2px) saturate(.4); transform: scale(.94); pointer-events: none; }
 html.rb-site .rb-fav-grid > span.thumb > a[id],
 html.rb-site .rb-fav-grid > span.thumb > a[href*="page=post"] { position: absolute; inset: 0; display: block; }
 html.rb-site .rb-fav-grid > span.thumb img {
@@ -2739,9 +2744,12 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-pal-chip.rb-morph, @M .rb-pal-mode.rb-morph { animation: rb-morph calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-pal-row.rb-stag { animation: rb-rowin calc(260ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 22ms * var(--rb-mo)); }
 @M .rb-fav-grid > span.thumb.rb-rise { animation: rb-tilein calc(500ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 30ms * var(--rb-mo)); }
-@M .rb-fav-grid > span.thumb { transition: transform calc(300ms * var(--rb-mo)) var(--rb-ease), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
+@M .rb-fav-grid > span.thumb { transition: opacity calc(300ms * var(--rb-mo)) var(--rb-ease), filter calc(300ms * var(--rb-mo)) var(--rb-ease), transform calc(300ms * var(--rb-mo)) var(--rb-ease), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-fav-grid > span.thumb:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.45); }
 @M .rb-taste-fill { transform-origin: left; animation: rb-barin calc(600ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 40ms * var(--rb-mo)); }
+@M .rb-ins-undo { animation: rb-rowin calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
+@M .rb-scan-ring circle + circle { transition: stroke-dashoffset 200ms linear; }
+@M .rb-scan-check { stroke-dasharray: 1; animation: rb-draw calc(450ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-sig-cur { stroke-dasharray: 1; animation: rb-draw calc(1100ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M input[name="tags"] { transition: border-color calc(180ms * var(--rb-mo)), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
 @M input[name="tags"]:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-accent) 18%, transparent); }
@@ -3870,6 +3878,22 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       });
       return best;
     };
+    // A dragged star leans toward the nearest star it is not linked to. The wobble spring smooths the move.
+    const MAGNET = 90;
+    const magnet = (s, x, y) => {
+      const reach = MAGNET * Math.min(1, view.s);
+      let best = reach, out = [x, y];
+      stars.forEach((o) => {
+        if (o === s || edges.some((e) => (e.a === s && e.b === o) || (e.b === s && e.a === o))) return;
+        const [px, py] = pos(o);
+        const dist = Math.hypot(px - x, py - y);
+        if (dist >= best) return;
+        best = dist;
+        const pull = 0.3 * (1 - dist / reach);
+        out = [x + (px - x) * pull, y + (py - y) * pull];
+      });
+      return out;
+    };
     const thumbImg = (r) => {
       let im = imgs.get(r.id);
       if (!im) { im = new Image(); im.src = r.thumb; imgs.set(r.id, im); }
@@ -4084,8 +4108,9 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
               }
             }
           }
-          starDrag.s.nx = clampTo((x - view.ox) / (w * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
-          starDrag.s.ny = clampTo((y - view.oy) / (h * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
+          const [sx, sy] = magnet(sd.s, x, y);
+          sd.s.nx = clampTo((sx - view.ox) / (w * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
+          sd.s.ny = clampTo((sy - view.oy) / (h * view.s), 0.01 - SKY_PAD, 0.99 + SKY_PAD);
           dropTarget = null;
           let bd = 14; // linking needs a drop right on top of another star
           stars.forEach((o) => {
@@ -4736,6 +4761,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     try { const m = jparse(GM_getValue(INS_OFF_KEY, '{}')); return m && typeof m === 'object' && !Array.isArray(m) ? m : {}; } catch (e) { return {}; }
   }
   function insDismiss(key) { const m = insOff(); m[key] = 1; GM_setValue(INS_OFF_KEY, jstr(m)); cloudTouch(); }
+  function insRestore(key) { const m = insOff(); delete m[key]; GM_setValue(INS_OFF_KEY, jstr(m)); cloudTouch(); }
   function insReset() { cloudWipe([INS_OFF_KEY]); GM_deleteValue(INS_OFF_KEY); }
 
   // The favorite's own date, kept from the day you favorite it. Older favorites have no date, so dates start filling in from now.
@@ -4965,7 +4991,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   }
 
   // Taste: what your synced favorites say about you.
-  function renderTastePane(d) {
+  function renderTastePane(d, justScanned) {
     const items = FAVS.items;
     const root = el('div', 'rb-taste');
     d.appendChild(root);
@@ -4996,19 +5022,32 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     // Scan: the favorites list only carries part of each post's tags.
     const unscanned = items.filter((r) => !(favTagMap()[r.id] || []).length).length;
     const scanBox = el('div', 'rb-taste-scan');
+    const scanState = (cls, svg, label) => {
+      const s = el('span', 'rb-scan-state' + cls);
+      s.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"' + svg + '</svg>';
+      s.appendChild(el('span', null, label));
+      return s;
+    };
     const paintScan = () => {
-      scanBox.replaceChildren();
       if (SCAN.running) {
-        const prog = el('div', 'rb-taste-prog');
-        const fill = el('span');
-        fill.style.width = (SCAN.total ? (SCAN.done / SCAN.total) * 100 : 0) + '%';
-        prog.appendChild(fill);
-        scanBox.append(el('span', null, 'Scanning tags ' + SCAN.done + ' / ' + SCAN.total), prog);
-      } else if (unscanned) {
+        // Built once, then updated in place, so the ring glides from one step to the next.
+        if (!scanBox.querySelector('.rb-scan-ring')) {
+          scanBox.replaceChildren(el('span'), scanState('', ' class="rb-scan-ring"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" pathLength="1"/>', ''));
+        }
+        const k = SCAN.total ? SCAN.done / SCAN.total : 0;
+        scanBox.firstChild.textContent = 'Scanning tags ' + SCAN.done + ' / ' + SCAN.total;
+        scanBox.querySelector('circle + circle').style.strokeDashoffset = String(1 - k);
+        scanBox.querySelector('.rb-scan-state span').textContent = Math.round(k * 100) + '%';
+        return;
+      }
+      scanBox.replaceChildren();
+      if (unscanned) {
         const go = el('button', 'rb-sky-go', 'Scan tags');
         go.type = 'button';
         go.addEventListener('click', () => { scanFavTags(); paintScan(); });
         scanBox.append(el('span', null, unscanned + ' favorites only have partial tags'), go);
+      } else if (justScanned) {
+        scanBox.append(el('span', null, 'All ' + items.length + ' favorites have full tags'), scanState(' done', '><path class="rb-scan-check" pathLength="1" d="M20 6 9 17l-5-5"/>', 'Scanned'));
       }
       scanBox.style.display = scanBox.childNodes.length ? '' : 'none';
     };
@@ -5019,7 +5058,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       if (SCAN.running) { paintScan(); return; }
       // Redraw after the scan loop has finished, never inside it.
       SCAN.fns.delete(onScan);
-      setTimeout(() => { if (root.isConnected) { root.remove(); renderTastePane(d); } }, 0);
+      setTimeout(() => { if (root.isConnected) { root.remove(); renderTastePane(d, true); } }, 0);
     };
     if (SCAN.running || unscanned) SCAN.fns.add(onScan);
 
@@ -5027,6 +5066,22 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const list = el('div', 'rb-taste-list'), extra = el('div', 'rb-taste-list');
     const tools = el('div', 'rb-taste-tools');
     const tool = (label, fn) => { const b = el('button', 'rb-sky-go', label); b.type = 'button'; b.addEventListener('click', fn); tools.appendChild(b); return b; };
+    // The last dismissal can be taken back for as long as a toast stays up.
+    let undoRow = null;
+    const offerUndo = (ins, host, at) => {
+      if (undoRow) undoRow.remove();
+      const row = undoRow = el('div', 'rb-taste-ins rb-ins-undo');
+      const b = el('button', 'rb-sky-go', 'Undo');
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        insRestore(ins.key);
+        if (host === extra) row.replaceWith(card(ins)); else row.remove();
+        paint();
+      });
+      row.append(el('span', 'rb-ins-text', 'Dismissed.'), b);
+      host.insertBefore(row, host.children[at] || null);
+      setTimeout(() => row.remove(), settings.devToastMs);
+    };
     const card = (ins) => {
       const c = el('div', 'rb-taste-ins' + (ins.kind === 'verdict' ? ' rb-ins-verdict' : ''));
       c.appendChild(el('span', 'rb-ins-text', ins.text));
@@ -5041,12 +5096,14 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       setTip(x, 'Dismiss');
       x.appendChild(iconNode('x', 12));
       x.addEventListener('click', () => {
+        const host = c.parentNode, at = [...host.children].indexOf(c);
+        const gone = () => { c.remove(); paint(); offerUndo(ins, host, at); };
         insDismiss(ins.key);
-        if (moOff()) { c.remove(); paint(); return; }
+        if (moOff()) { gone(); return; }
         c.style.height = c.offsetHeight + 'px';
         void c.offsetWidth;
         c.classList.add('rb-out');
-        setTimeout(() => { c.remove(); paint(); }, 320 * moScale());
+        setTimeout(gone, 320 * moScale());
       });
       c.appendChild(x);
       return c;
@@ -5519,16 +5576,19 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     bar.append(iconNode('search', 22), q, n, el('span', 'rb-fav-kbd', '/'), chips);
     function apply() {
       const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      let shown = 0;
+      let shown = 0, all = 0;
       grid.querySelectorAll(':scope > span.thumb').forEach((s) => {
         const t = readThumb(s);
         const hay = String(t.tags || '').toLowerCase();
         const ok = terms.every((w) => hay.includes(w)) &&
           (kind === 'all' || (kind === 'video' ? t.video : t.gif));
-        s.classList.toggle('rb-fav-hide', !ok);
+        s.classList.toggle('rb-fav-dim', !ok);
+        s.inert = !ok;
+        all++;
         if (ok) shown++;
       });
-      n.textContent = (terms.length || kind !== 'all') ? shown + ' shown' : '';
+      if (cursorEl && cursorEl.classList.contains('rb-fav-dim')) setCursor(null);
+      n.textContent = (terms.length || kind !== 'all') ? shown + ' of ' + all : '';
     }
     q.addEventListener('input', apply);
     q.addEventListener('keydown', (e) => {
@@ -6080,7 +6140,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   }
 
   function visibleContainers() {
-    return thumbContainers().filter((c) => !c.classList.contains('rb-hidden'));
+    return thumbContainers().filter((c) => !c.classList.contains('rb-hidden') && !c.classList.contains('rb-fav-dim'));
   }
 
   function visibleItems() {

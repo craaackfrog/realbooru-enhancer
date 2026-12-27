@@ -240,16 +240,19 @@
     bar.append(iconNode('search', 22), q, n, el('span', 'rb-fav-kbd', '/'), chips);
     function apply() {
       const terms = q.value.toLowerCase().split(/\s+/).filter(Boolean);
-      let shown = 0;
+      let shown = 0, all = 0;
       grid.querySelectorAll(':scope > span.thumb').forEach((s) => {
         const t = readThumb(s);
         const hay = String(t.tags || '').toLowerCase();
         const ok = terms.every((w) => hay.includes(w)) &&
           (kind === 'all' || (kind === 'video' ? t.video : t.gif));
-        s.classList.toggle('rb-fav-hide', !ok);
+        s.classList.toggle('rb-fav-dim', !ok);
+        s.inert = !ok;
+        all++;
         if (ok) shown++;
       });
-      n.textContent = (terms.length || kind !== 'all') ? shown + ' shown' : '';
+      if (cursorEl && cursorEl.classList.contains('rb-fav-dim')) setCursor(null);
+      n.textContent = (terms.length || kind !== 'all') ? shown + ' of ' + all : '';
     }
     q.addEventListener('input', apply);
     q.addEventListener('keydown', (e) => {

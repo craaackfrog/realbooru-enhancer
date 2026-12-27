@@ -417,14 +417,19 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }
-.rb-taste-prog { flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
-.rb-taste-prog span { display: block; height: 100%; background: var(--rb-accent); transition: width .2s; }
+.rb-scan-state { display: inline-flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; color: #fff; background: color-mix(in srgb, var(--ds-accent) 28%, transparent); font: 600 12px/1 var(--ds-font); font-variant-numeric: tabular-nums; }
+.rb-scan-state svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.rb-scan-ring { transform: rotate(-90deg); }
+.rb-scan-ring circle:first-child { opacity: .25; }
+.rb-scan-ring circle + circle { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.rb-scan-state.done { background: rgba(74,222,128,.14); color: #4ade80; }
 .rb-taste-ins { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 13px; line-height: 1.45; color: #e8e8ee; }
 .rb-taste-ins .rb-sky-go { flex-shrink: 0; }
 
 .rb-taste-list { display: flex; flex-direction: column; gap: 8px; }
 .rb-taste-list:empty { display: none; }
 .rb-taste-ins .rb-ins-text { flex: 1; }
+.rb-ins-undo { padding: 6px 8px 6px 14px; font-size: 12px; color: var(--ds-text-2); }
 .rb-ins-verdict { background: rgba(255,255,255,.08); font-weight: 600; }
 .rb-ins-x { flex-shrink: 0; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--rb-text-3); cursor: pointer; transition: background .2s, color .2s; }
 .rb-ins-x:hover { background: rgba(255,255,255,.1); color: #fff; }

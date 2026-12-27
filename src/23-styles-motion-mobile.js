@@ -367,9 +367,12 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-pal-chip.rb-morph, @M .rb-pal-mode.rb-morph { animation: rb-morph calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-pal-row.rb-stag { animation: rb-rowin calc(260ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 22ms * var(--rb-mo)); }
 @M .rb-fav-grid > span.thumb.rb-rise { animation: rb-tilein calc(500ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 30ms * var(--rb-mo)); }
-@M .rb-fav-grid > span.thumb { transition: transform calc(300ms * var(--rb-mo)) var(--rb-ease), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
+@M .rb-fav-grid > span.thumb { transition: opacity calc(300ms * var(--rb-mo)) var(--rb-ease), filter calc(300ms * var(--rb-mo)) var(--rb-ease), transform calc(300ms * var(--rb-mo)) var(--rb-ease), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-fav-grid > span.thumb:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.45); }
 @M .rb-taste-fill { transform-origin: left; animation: rb-barin calc(600ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 40ms * var(--rb-mo)); }
+@M .rb-ins-undo { animation: rb-rowin calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
+@M .rb-scan-ring circle + circle { transition: stroke-dashoffset 200ms linear; }
+@M .rb-scan-check { stroke-dasharray: 1; animation: rb-draw calc(450ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-sig-cur { stroke-dasharray: 1; animation: rb-draw calc(1100ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M input[name="tags"] { transition: border-color calc(180ms * var(--rb-mo)), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
 @M input[name="tags"]:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--rb-accent) 18%, transparent); }
