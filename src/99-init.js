@@ -16,6 +16,7 @@
     buildHeader();
     enhanceSidebar();
     enhancePost();
+    enhancePostVideo();
     enhanceFavPage();
     setPageTitle();
     setSearchPlaceholder();

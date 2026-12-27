@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.59.5
+// @version      1.59.6
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.59.5';
+  const VERSION = '1.59.6';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1436,7 +1436,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   50% { box-shadow: 0 0 18px 2px color-mix(in srgb, var(--rb-accent) 70%, transparent); }
 }
 
-/* viewer video player */
+/* video player: Viewer and post page */
 .rb-vp { position: relative; display: block; line-height: 0; border-radius: 16px; background: #000; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65); }
 .rb-vp video { cursor: pointer; background: #000; }
 .rb-vp-bar {
@@ -1474,6 +1474,10 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-vp:fullscreen { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; border-radius: 0; }
 .rb-vp:fullscreen video { max-width: 100vw; max-height: 100vh; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .rb-vp:fullscreen .rb-vp-bar { border-radius: 0; }
+.rb-vp-page { border-radius: 12px; box-shadow: 0 0 0 1px var(--ds-line-glass-strong); }
+.rb-vp-page .rb-vp-bar { border-radius: 0; }
+.rb-vp-page video { display: block; }
+.rb-vp-page video:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -2px; }
 
 /* taste page */
 .rb-taste { display: flex; flex-direction: column; gap: 18px; }
@@ -3023,8 +3027,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     return img;
   }
 
-  // Viewer video player: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
-  // Default volume is always 100%. Only mute state is remembered.
+  // Video player of the Viewer and the post page: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
+  // In the Viewer the default volume is always 100% and only the mute state is remembered.
   const VOL_KEY = 'rb_player_vol';
   function playerVol() {
     try {
@@ -3041,7 +3045,6 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   }
 
   function makeVideo(src) {
-    const wrap = el('div', 'rb-vp');
     const v = el('video', 'rb-expanded');
     v.src = src;
     v.playsInline = true;
@@ -3050,6 +3053,21 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     v.volume = 1;
     v.muted = saved.m;
     let silent = false;
+    v.addEventListener('volumechange', () => {
+      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
+    });
+    const wrap = dressVideo(v, () => { v.volume = 1; });
+    v.autoplay = true;
+    const p = v.play();
+    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
+    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
+    return wrap;
+  }
+
+  // Puts a <video> inside the player, where it stands. onUnmute sets the volume that Mute comes back to.
+  function dressVideo(v, onUnmute) {
+    const wrap = el('div', 'rb-vp');
+    if (v.parentNode) v.replaceWith(wrap);
     const btn = (ico, title, fn) => {
       const b = el('button', 'rb-vp-btn');
       b.type = 'button';
@@ -3060,7 +3078,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     };
     const toggle = () => { if (v.paused) { const p = v.play(); if (p) p.catch(() => {}); } else v.pause(); };
     const skip = (d) => { if (isFinite(v.duration)) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + d)); };
-    const mute = () => { v.muted = !v.muted; if (!v.muted) v.volume = 1; };
+    const mute = () => { v.muted = !v.muted; if (!v.muted) onUnmute(); };
     const fs = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); };
 
     const buf = el('div', 'rb-vp-buf');
@@ -3107,9 +3125,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     v.addEventListener('volumechange', () => {
       muteBtn.replaceChildren(iconNode(v.muted || v.volume === 0 ? 'mute' : 'volume', 18));
       slider.value = v.muted ? 0 : Math.round(v.volume * 100);
-      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
     });
-    v.addEventListener('click', () => { if (!VIEW.zoom.moved) toggle(); });
+    v.addEventListener('click', () => { if (!VIEW.open || !VIEW.zoom.moved) toggle(); });
     v.addEventListener('dblclick', fs);
 
     // Scrub by pressing and dragging on the rail.
@@ -3137,14 +3154,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     v.addEventListener('play', wake);
     v.addEventListener('pause', wake);
 
-    wrap._vp = { toggle, skip, mute };
+    wrap._vp = { toggle, skip, mute, wake };
     playIcon();
     v.dispatchEvent(new Event('volumechange'));
     paint();
-    v.autoplay = true;
-    const p = v.play();
-    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
-    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
     return wrap;
   }
 
@@ -5625,6 +5638,34 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const name = on ? 'Unfavorite' : 'Favorite';
     if (l) l.textContent = name;
     setTip(b, name);
+  }
+
+  // The site's own video gets the Viewer's player. Its loop, its low starting volume and the wait for a click stay.
+  function enhancePostVideo() {
+    const v = document.querySelector('.imageContainer video');
+    if (!settings.siteTheme || !v || v.closest('.rb-vp')) return;
+    let vol = v.volume || 1;
+    v.addEventListener('volumechange', () => { if (v.volume) vol = v.volume; });
+    const wrap = dressVideo(v, () => { v.volume = vol; });
+    wrap.classList.add('rb-vp-page', 'rb-root');
+    v.controls = false;
+    // Without the native controls the browser drops their keys, so a focused video answers to the Viewer's.
+    v.tabIndex = 0;
+    const { toggle, skip, mute } = wrap._vp;
+    const keys = {
+      ' ': toggle, k: toggle, m: mute, j: () => skip(-15), l: () => skip(15),
+      arrowleft: () => skip(-5), arrowright: () => skip(5),
+    };
+    // The bar's buttons drop focus once clicked: hand it to the video, so the keys go on working.
+    wrap.querySelectorAll('.rb-vp-btn, .rb-vp-track').forEach((b) => b.addEventListener('click', () => v.focus({ preventScroll: true })));
+    v.addEventListener('keydown', (e) => {
+      const fn = keys[e.key.toLowerCase()];
+      if (!fn || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      wrap._vp.wake();
+      fn();
+    });
   }
 
   function enhancePost() {
@@ -10468,6 +10509,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     buildHeader();
     enhanceSidebar();
     enhancePost();
+    enhancePostVideo();
     enhanceFavPage();
     setPageTitle();
     setSearchPlaceholder();

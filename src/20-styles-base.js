@@ -327,7 +327,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   50% { box-shadow: 0 0 18px 2px color-mix(in srgb, var(--rb-accent) 70%, transparent); }
 }
 
-/* viewer video player */
+/* video player: Viewer and post page */
 .rb-vp { position: relative; display: block; line-height: 0; border-radius: 16px; background: #000; overflow: hidden; box-shadow: 0 0 0 1px rgba(255,255,255,.14), 0 32px 80px rgba(0,0,0,.65); }
 .rb-vp video { cursor: pointer; background: #000; }
 .rb-vp-bar {
@@ -365,6 +365,10 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-vp:fullscreen { display: flex; align-items: center; justify-content: center; width: 100vw; height: 100vh; border-radius: 0; }
 .rb-vp:fullscreen video { max-width: 100vw; max-height: 100vh; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .rb-vp:fullscreen .rb-vp-bar { border-radius: 0; }
+.rb-vp-page { border-radius: 12px; box-shadow: 0 0 0 1px var(--ds-line-glass-strong); }
+.rb-vp-page .rb-vp-bar { border-radius: 0; }
+.rb-vp-page video { display: block; }
+.rb-vp-page video:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: -2px; }
 
 /* taste page */
 .rb-taste { display: flex; flex-direction: column; gap: 18px; }

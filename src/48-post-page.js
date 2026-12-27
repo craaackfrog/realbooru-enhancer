@@ -90,6 +90,34 @@
     setTip(b, name);
   }
 
+  // The site's own video gets the Viewer's player. Its loop, its low starting volume and the wait for a click stay.
+  function enhancePostVideo() {
+    const v = document.querySelector('.imageContainer video');
+    if (!settings.siteTheme || !v || v.closest('.rb-vp')) return;
+    let vol = v.volume || 1;
+    v.addEventListener('volumechange', () => { if (v.volume) vol = v.volume; });
+    const wrap = dressVideo(v, () => { v.volume = vol; });
+    wrap.classList.add('rb-vp-page', 'rb-root');
+    v.controls = false;
+    // Without the native controls the browser drops their keys, so a focused video answers to the Viewer's.
+    v.tabIndex = 0;
+    const { toggle, skip, mute } = wrap._vp;
+    const keys = {
+      ' ': toggle, k: toggle, m: mute, j: () => skip(-15), l: () => skip(15),
+      arrowleft: () => skip(-5), arrowright: () => skip(5),
+    };
+    // The bar's buttons drop focus once clicked: hand it to the video, so the keys go on working.
+    wrap.querySelectorAll('.rb-vp-btn, .rb-vp-track').forEach((b) => b.addEventListener('click', () => v.focus({ preventScroll: true })));
+    v.addEventListener('keydown', (e) => {
+      const fn = keys[e.key.toLowerCase()];
+      if (!fn || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      e.preventDefault();
+      e.stopPropagation();
+      wrap._vp.wake();
+      fn();
+    });
+  }
+
   function enhancePost() {
     const col = document.querySelector('.row > [class*="col-md-5"]');
     const id = (location.search.match(/[?&]id=(\d+)/) || [])[1];

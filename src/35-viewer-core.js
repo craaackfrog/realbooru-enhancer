@@ -98,8 +98,8 @@
     return img;
   }
 
-  // Viewer video player: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
-  // Default volume is always 100%. Only mute state is remembered.
+  // Video player of the Viewer and the post page: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
+  // In the Viewer the default volume is always 100% and only the mute state is remembered.
   const VOL_KEY = 'rb_player_vol';
   function playerVol() {
     try {
@@ -116,7 +116,6 @@
   }
 
   function makeVideo(src) {
-    const wrap = el('div', 'rb-vp');
     const v = el('video', 'rb-expanded');
     v.src = src;
     v.playsInline = true;
@@ -125,6 +124,21 @@
     v.volume = 1;
     v.muted = saved.m;
     let silent = false;
+    v.addEventListener('volumechange', () => {
+      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
+    });
+    const wrap = dressVideo(v, () => { v.volume = 1; });
+    v.autoplay = true;
+    const p = v.play();
+    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
+    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
+    return wrap;
+  }
+
+  // Puts a <video> inside the player, where it stands. onUnmute sets the volume that Mute comes back to.
+  function dressVideo(v, onUnmute) {
+    const wrap = el('div', 'rb-vp');
+    if (v.parentNode) v.replaceWith(wrap);
     const btn = (ico, title, fn) => {
       const b = el('button', 'rb-vp-btn');
       b.type = 'button';
@@ -135,7 +149,7 @@
     };
     const toggle = () => { if (v.paused) { const p = v.play(); if (p) p.catch(() => {}); } else v.pause(); };
     const skip = (d) => { if (isFinite(v.duration)) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + d)); };
-    const mute = () => { v.muted = !v.muted; if (!v.muted) v.volume = 1; };
+    const mute = () => { v.muted = !v.muted; if (!v.muted) onUnmute(); };
     const fs = () => { if (document.fullscreenElement) document.exitFullscreen(); else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {}); };
 
     const buf = el('div', 'rb-vp-buf');
@@ -182,9 +196,8 @@
     v.addEventListener('volumechange', () => {
       muteBtn.replaceChildren(iconNode(v.muted || v.volume === 0 ? 'mute' : 'volume', 18));
       slider.value = v.muted ? 0 : Math.round(v.volume * 100);
-      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
     });
-    v.addEventListener('click', () => { if (!VIEW.zoom.moved) toggle(); });
+    v.addEventListener('click', () => { if (!VIEW.open || !VIEW.zoom.moved) toggle(); });
     v.addEventListener('dblclick', fs);
 
     // Scrub by pressing and dragging on the rail.
@@ -212,14 +225,10 @@
     v.addEventListener('play', wake);
     v.addEventListener('pause', wake);
 
-    wrap._vp = { toggle, skip, mute };
+    wrap._vp = { toggle, skip, mute, wake };
     playIcon();
     v.dispatchEvent(new Event('volumechange'));
     paint();
-    v.autoplay = true;
-    const p = v.play();
-    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
-    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
     return wrap;
   }
 
