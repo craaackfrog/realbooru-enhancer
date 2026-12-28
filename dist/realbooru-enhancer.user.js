@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.60.2
+// @version      1.60.3
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.60.2';
+  const VERSION = '1.60.3';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -3069,10 +3069,21 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     });
     const wrap = dressVideo(v, () => { v.volume = 1; });
     v.autoplay = true;
-    const p = v.play();
-    // Browsers can refuse sound before a click: start muted, and do not save that as the user's choice.
-    // volumechange fires later, so the flag stays up until the sound is back. Other errors, such as a skipped video, are no reason to mute.
-    if (p) p.catch((e) => { if (e.name !== 'NotAllowedError') return; forced = true; v.muted = true; v.play().catch(() => {}); });
+    // An interrupted start is tried again with sound. If that fails too, or the browser refuses sound before a click,
+    // the video plays muted, which is not saved as the user's choice (volumechange fires later, so the flag stays up until the sound is back).
+    const start = (again) => {
+      const p = v.play();
+      if (p) p.catch((e) => {
+        if (!v.hasAttribute('src')) return; // killMedia dropped it
+        if (e.name !== 'NotAllowedError' && !again) { start(true); return; }
+        if (v.muted) return;
+        forced = true;
+        v.muted = true;
+        start(true);
+      });
+    };
+    start();
+    wrap._vp.start = () => { if (v.paused) start(); };
     return wrap;
   }
 
@@ -3198,6 +3209,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       const covered = VIEW.cover && VIEW.cover.hq;
       if (!covered) node.classList.add('rb-sharpen'); // the mini already showed it sharp
       setMedia(node);
+      if (node._vp) node._vp.start(); // a browser can pause a video that is not on the page yet
       if (covered) uncover();
     };
     tm = setTimeout(show, 15000);

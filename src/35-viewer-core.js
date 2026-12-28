@@ -132,10 +132,21 @@
     });
     const wrap = dressVideo(v, () => { v.volume = 1; });
     v.autoplay = true;
-    const p = v.play();
-    // Browsers can refuse sound before a click: start muted, and do not save that as the user's choice.
-    // volumechange fires later, so the flag stays up until the sound is back. Other errors, such as a skipped video, are no reason to mute.
-    if (p) p.catch((e) => { if (e.name !== 'NotAllowedError') return; forced = true; v.muted = true; v.play().catch(() => {}); });
+    // An interrupted start is tried again with sound. If that fails too, or the browser refuses sound before a click,
+    // the video plays muted, which is not saved as the user's choice (volumechange fires later, so the flag stays up until the sound is back).
+    const start = (again) => {
+      const p = v.play();
+      if (p) p.catch((e) => {
+        if (!v.hasAttribute('src')) return; // killMedia dropped it
+        if (e.name !== 'NotAllowedError' && !again) { start(true); return; }
+        if (v.muted) return;
+        forced = true;
+        v.muted = true;
+        start(true);
+      });
+    };
+    start();
+    wrap._vp.start = () => { if (v.paused) start(); };
     return wrap;
   }
 
@@ -261,6 +272,7 @@
       const covered = VIEW.cover && VIEW.cover.hq;
       if (!covered) node.classList.add('rb-sharpen'); // the mini already showed it sharp
       setMedia(node);
+      if (node._vp) node._vp.start(); // a browser can pause a video that is not on the page yet
       if (covered) uncover();
     };
     tm = setTimeout(show, 15000);

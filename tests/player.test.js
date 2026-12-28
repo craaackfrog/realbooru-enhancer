@@ -48,7 +48,12 @@ const makeClip = async (browser) => {
       window.GM_xmlhttpRequest = (o) => { if (!/s=view/.test(o.url)) { setTimeout(() => o.onerror({}), 0); return; } fetch(o.url).then((r) => r.text()).then((t) => o.onload({ status: 200, responseText: t }), o.onerror); };
       // With __refuse set, play() answers like a browser that blocks sound before a click.
       const play = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = function () { return window.__refuse && !this.muted ? Promise.reject(new DOMException('blocked', 'NotAllowedError')) : play.call(this); };
+      HTMLMediaElement.prototype.play = function () {
+        // __abort: the next play() calls are interrupted. __stall: the next video is paused before it is on the page.
+        if (window.__abort > 0) { window.__abort--; const p = play.call(this); this.pause(); return p; }
+        if (window.__stall) { window.__stall = false; this.addEventListener('loadeddata', () => this.pause(), { once: true }); }
+        return window.__refuse && !this.muted ? Promise.reject(new DOMException('blocked', 'NotAllowedError')) : play.call(this);
+      };
       window.__S = S;
       addEventListener('DOMContentLoaded', () => new Function(src)());
     }, [{ showInsults: false, sounds: false, rb_local_favs_purged: true, ...store }, SRC]);
@@ -100,16 +105,17 @@ const makeClip = async (browser) => {
   };
   const viewer = async () => {
     const V = '.rb-vp:not(.rb-vp-page) video';
-    const state = async (p) => { await p.waitForFunction((q) => { const v = document.querySelector(q); return v && v.readyState >= 1; }, V, { timeout: 8000 }); await p.waitForTimeout(400); return p.$eval(V, (v) => ({ muted: v.muted, vol: v.volume })); };
+    const state = async (p) => { await p.waitForFunction((q) => { const v = document.querySelector(q); return v && v.readyState >= 1; }, V, { timeout: 8000 }); await p.waitForTimeout(400); return p.$eval(V, (v) => ({ muted: v.muted, vol: v.volume, paused: v.paused })); };
     const show = async (p) => { const b = await p.locator('#s7 img').boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(650); await p.mouse.up(); await p.waitForTimeout(700); return state(p); };
     const next = async (p) => { await p.keyboard.press('ArrowRight'); await p.waitForTimeout(500); return state(p); };
     let p = await open({}, { rb_player_vol: '{"v":1,"m":true}' }, true), s = await show(p);
     ok(!s.muted && s.vol === 1, 'viewer: opens with sound, whatever the old key says');
+    ok(!s.paused, 'viewer: and plays by itself');
     await p.keyboard.press('m'); await p.waitForTimeout(100); s = await next(p); ok(s.muted, 'viewer: a mute by the user is kept for the next video');
     await p.keyboard.press('m'); await p.waitForTimeout(100); s = await next(p); ok(!s.muted && s.vol === 1, 'viewer: and so is the unmute');
     ok(!p.errs.length, 'viewer: no page errors ' + p.errs.join('\n'));
     p = await open({}, {}, true); await p.evaluate(() => { window.__refuse = true; });
-    s = await show(p); ok(s.muted, 'viewer: starts muted when the browser refuses sound');
+    s = await show(p); ok(s.muted && !s.paused, 'viewer: plays muted when the browser refuses sound');
     await p.evaluate(() => { window.__refuse = false; });
     s = await next(p); ok(!s.muted, 'viewer: and the next video has sound again');
     p = await open({}, {}, true); await show(p);
@@ -117,6 +123,10 @@ const makeClip = async (browser) => {
     await p.evaluate((q) => { const v = document.querySelector(q); v.pause(); }, V);
     await p.keyboard.press('ArrowRight'); await p.waitForTimeout(60); await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(60); await p.keyboard.press('ArrowRight');
     await p.waitForTimeout(500); s = await state(p); ok(!s.muted, 'viewer: skipping fast does not mute');
+    p = await open({}, {}, true); await p.evaluate(() => { window.__abort = 1; }); s = await show(p);
+    ok(!s.paused && !s.muted, 'viewer: an interrupted start plays anyway, with sound');
+    await p.evaluate(() => { window.__abort = 2; }); s = await next(p); ok(!s.paused && s.muted, 'viewer: interrupted twice, it plays muted');
+    await p.evaluate(() => { window.__stall = true; }); s = await next(p); ok(!s.paused && !s.muted, 'viewer: a video paused before it shows plays once it does');
   };
   await desktop(); await mobile(); await viewer();
   await browser.close();
