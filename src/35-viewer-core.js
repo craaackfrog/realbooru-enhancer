@@ -99,8 +99,9 @@
   }
 
   // Video player of the Viewer and the post page: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
-  // In the Viewer the default volume is always 100% and only the mute state is remembered.
-  const VOL_KEY = 'rb_player_vol';
+  // In the Viewer the default is 100% with sound, and only a mute that the user chose is remembered.
+  // The old key, rb_player_vol, also held mutes that the browser caused, so it is not read anymore.
+  const VOL_KEY = 'rb_player_mute';
   function playerVol() {
     try {
       const v = jparse(GM_getValue(VOL_KEY, '{}'));
@@ -123,15 +124,18 @@
     const saved = playerVol();
     v.volume = 1;
     v.muted = saved.m;
-    let silent = false;
+    let forced = false;
     v.addEventListener('volumechange', () => {
-      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
+      if (forced && v.muted) return;
+      forced = false;
+      GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
     });
     const wrap = dressVideo(v, () => { v.volume = 1; });
     v.autoplay = true;
     const p = v.play();
-    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
-    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
+    // Browsers can refuse sound before a click: start muted, and do not save that as the user's choice.
+    // volumechange fires later, so the flag stays up until the sound is back. Other errors, such as a skipped video, are no reason to mute.
+    if (p) p.catch((e) => { if (e.name !== 'NotAllowedError') return; forced = true; v.muted = true; v.play().catch(() => {}); });
     return wrap;
   }
 

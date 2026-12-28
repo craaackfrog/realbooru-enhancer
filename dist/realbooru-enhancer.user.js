@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.60.0
+// @version      1.60.1
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.60.0';
+  const VERSION = '1.60.1';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -3036,8 +3036,9 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   }
 
   // Video player of the Viewer and the post page: PMVHaven-style bar (play, J/L 15 s skips, volume, time, scrubber, fullscreen).
-  // In the Viewer the default volume is always 100% and only the mute state is remembered.
-  const VOL_KEY = 'rb_player_vol';
+  // In the Viewer the default is 100% with sound, and only a mute that the user chose is remembered.
+  // The old key, rb_player_vol, also held mutes that the browser caused, so it is not read anymore.
+  const VOL_KEY = 'rb_player_mute';
   function playerVol() {
     try {
       const v = jparse(GM_getValue(VOL_KEY, '{}'));
@@ -3060,15 +3061,18 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const saved = playerVol();
     v.volume = 1;
     v.muted = saved.m;
-    let silent = false;
+    let forced = false;
     v.addEventListener('volumechange', () => {
-      if (!silent) GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
+      if (forced && v.muted) return;
+      forced = false;
+      GM_setValue(VOL_KEY, jstr({ v: v.volume, m: v.muted }));
     });
     const wrap = dressVideo(v, () => { v.volume = 1; });
     v.autoplay = true;
     const p = v.play();
-    // Browsers can refuse sound before a click: start muted without overwriting the saved volume.
-    if (p) p.catch(() => { silent = true; v.muted = true; v.play().catch(() => {}); silent = false; });
+    // Browsers can refuse sound before a click: start muted, and do not save that as the user's choice.
+    // volumechange fires later, so the flag stays up until the sound is back. Other errors, such as a skipped video, are no reason to mute.
+    if (p) p.catch((e) => { if (e.name !== 'NotAllowedError') return; forced = true; v.muted = true; v.play().catch(() => {}); });
     return wrap;
   }
 
@@ -8602,7 +8606,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
   // One-click settings snapshot: settings and small prefs only, never the big caches.
   const SETTINGS_BACKUP_KEY = 'rb_settings_backup';
-  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_vol', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
+  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
   function backupSettings(quiet) {
     const data = {};
     [...Object.keys(defaults), ...PREF_KEYS].forEach((k) => { const v = GM_getValue(k); if (v !== undefined) data[k] = v; });

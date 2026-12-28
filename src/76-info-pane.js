@@ -1,6 +1,6 @@
   // One-click settings snapshot: settings and small prefs only, never the big caches.
   const SETTINGS_BACKUP_KEY = 'rb_settings_backup';
-  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_vol', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
+  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
   function backupSettings(quiet) {
     const data = {};
     [...Object.keys(defaults), ...PREF_KEYS].forEach((k) => { const v = GM_getValue(k); if (v !== undefined) data[k] = v; });
