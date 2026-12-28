@@ -65,7 +65,7 @@ const makeClip = async (browser) => {
     const p = await open(), btn = (i) => p.locator('.rb-vp-page .rb-vp-btn').nth(i);
     let s = await p.v();
     ok(!s.controls && await p.locator('.rb-vp-page').count() === 1, 'the player replaces the native controls');
-    ok(s.paused && s.loop && s.vol === 0.05, 'waits for a click, keeps the loop and the low volume');
+    ok(s.paused && s.loop && !s.muted && s.vol === 1, 'waits for a click, keeps the loop and starts at full volume');
     await p.screenshot({ path: path.join(SHOTS, 'player-post.png') });
     const [x, y] = await at(p, 'video');
     await p.mouse.click(x, y); await p.waitForTimeout(400); s = await p.v(); ok(!s.paused && s.t > 0, 'a click plays');
@@ -73,7 +73,7 @@ const makeClip = async (browser) => {
     await p.mouse.move(x + 20, y); ok(!(await p.$eval('.rb-vp', (n) => n.classList.contains('rb-vp-idle'))), 'and comes back with the pointer');
     await btn(0).click(); await p.waitForTimeout(100); ok((await p.v()).paused, 'the button pauses');
     await btn(3).click(); await p.waitForTimeout(100); ok((await p.v()).muted, 'mute');
-    await btn(3).click(); await p.waitForTimeout(100); s = await p.v(); ok(!s.muted && s.vol === 0.05, 'unmute goes back to the same volume: ' + s.vol);
+    await btn(3).click(); await p.waitForTimeout(100); s = await p.v(); ok(!s.muted && s.vol === 1, 'unmute goes back to the same volume: ' + s.vol);
     ok(!(await p.evaluate(() => 'rb_player_mute' in window.__S)), "the Viewer's mute memory is untouched");
     await btn(0).click(); await p.waitForTimeout(100); const y0 = await p.evaluate(() => scrollY);
     await p.keyboard.press('Space'); await p.waitForTimeout(100); ok((await p.v()).paused, 'Space still works after a button click');

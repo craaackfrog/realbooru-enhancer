@@ -90,11 +90,12 @@
     setTip(b, name);
   }
 
-  // The site's own video gets the Viewer's player. Its loop, its low starting volume and the wait for a click stay.
+  // The site's own video gets the Viewer's player. It starts at 100%, not at the site's 5%. Its loop and the wait for a click stay.
   function enhancePostVideo() {
     const v = document.querySelector('.imageContainer video');
     if (!settings.siteTheme || !v || v.closest('.rb-vp')) return;
-    let vol = v.volume || 1;
+    v.volume = 1;
+    let vol = 1;
     v.addEventListener('volumechange', () => { if (v.volume) vol = v.volume; });
     const wrap = dressVideo(v, () => { v.volume = vol; });
     wrap.classList.add('rb-vp-page', 'rb-root');
