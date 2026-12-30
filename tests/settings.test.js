@@ -52,7 +52,9 @@ const HTML = '<!doctype html><html><head><title>Realbooru</title></head><body><d
   ok(await p.sel() === 'Backdrop blur', 'the drag keeps its row selected');
   await p.shot('settings-backdrop');
   await p.keyboard.press('ArrowLeft'); ok(await p.val('searchBgBlur') === 18, 'then the arrow keys move it');
-  await p.row('Favorite badges').locator('.ds-switch').click(); await p.waitForTimeout(400);
+  await p.row('Favorite badges').click(); await p.waitForTimeout(400); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const gaps = await p.evaluate(async () => { const y = (s) => document.querySelector(s).getBoundingClientRect().y, out = []; document.querySelector('.ds-row.sel').click(); for (let i = 0; i < 6; i++) { await new Promise(requestAnimationFrame); out.push(Math.abs(y('.ds-row.sel') - y('.ds-hl'))); } return out; });
+  ok(gaps.every((g) => g < 1), 'the highlight stays on its row when a setting changes: ' + gaps);
   ok(await p.val('showBadges') === false && await p.row('Favorite badges').locator('.ds-switch').getAttribute('aria-checked') === 'false', 'a switch flips in its row');
   await p.row('Toast duration').locator('button', { hasText: /^5 s$/ }).click(); await p.waitForTimeout(500);
   ok(await p.val('devToastMs') === 5000, 'a segment is picked in its row');

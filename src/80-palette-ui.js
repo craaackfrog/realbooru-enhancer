@@ -418,7 +418,9 @@
     const stag = modeKey !== PAL.lastMode && !moOff();
     PAL.lastMode = modeKey;
     const list = PAL.list, scroll = keepIndex ? list.scrollTop : 0;
+    const hl = list.querySelector('.ds-hl'); // kept, so it slides from the row where it was
     list.textContent = '';
+    if (hl) list.appendChild(hl);
     if (!built.length) {
       list.appendChild(el('div', 'rb-pal-empty', 'Nothing here.'));
       renderDetail(null);
@@ -533,8 +535,13 @@
     const sel = PAL.list.querySelector('.ds-row.sel');
     let hl = PAL.list.querySelector('.ds-hl');
     if (!sel) { if (hl) hl.remove(); return; }
-    if (!hl) { hl = el('div', 'ds-hl'); PAL.list.insertBefore(hl, PAL.list.firstChild); }
-    hl.style.transform = 'translateY(' + sel.offsetTop + 'px)';
+    const top = 'translateY(' + sel.offsetTop + 'px)';
+    if (!hl) { // placed before it enters the page, or it would slide down from the top
+      hl = el('div', 'ds-hl');
+      hl.style.transform = top;
+      PAL.list.insertBefore(hl, PAL.list.firstChild);
+    }
+    hl.style.transform = top;
   }
 
   function selectRow(index, scroll) {

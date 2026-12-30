@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.0
+// @version      1.61.1
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.0';
+  const VERSION = '1.61.1';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -9647,7 +9647,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const stag = modeKey !== PAL.lastMode && !moOff();
     PAL.lastMode = modeKey;
     const list = PAL.list, scroll = keepIndex ? list.scrollTop : 0;
+    const hl = list.querySelector('.ds-hl'); // kept, so it slides from the row where it was
     list.textContent = '';
+    if (hl) list.appendChild(hl);
     if (!built.length) {
       list.appendChild(el('div', 'rb-pal-empty', 'Nothing here.'));
       renderDetail(null);
@@ -9762,8 +9764,13 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const sel = PAL.list.querySelector('.ds-row.sel');
     let hl = PAL.list.querySelector('.ds-hl');
     if (!sel) { if (hl) hl.remove(); return; }
-    if (!hl) { hl = el('div', 'ds-hl'); PAL.list.insertBefore(hl, PAL.list.firstChild); }
-    hl.style.transform = 'translateY(' + sel.offsetTop + 'px)';
+    const top = 'translateY(' + sel.offsetTop + 'px)';
+    if (!hl) { // placed before it enters the page, or it would slide down from the top
+      hl = el('div', 'ds-hl');
+      hl.style.transform = top;
+      PAL.list.insertBefore(hl, PAL.list.firstChild);
+    }
+    hl.style.transform = top;
   }
 
   function selectRow(index, scroll) {
