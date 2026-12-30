@@ -6,4 +6,5 @@
 - Run `npm test` before pushing. For UI changes, test with real mouse clicks and taps, not programmatic focus.
 - Deliver the script as `realbooru-enhancer.<version>.user.js`, never as `.txt`.
 - Design: dark glass UI, one accent colour, pill controls. The star is only for tags; a post favorite is the pink heart. Keyboard legends only in the palette footer and the viewer counter bar.
+- A new setting needs a default in `src/05-settings.js` and a row in `src/77-settings-page.js`; the row makes it searchable and lists it under `>`. A new command goes in `commandRows` in `src/65-palette-data.js`.
 - Never commit sync codes or data backup files.

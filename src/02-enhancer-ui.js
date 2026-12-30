@@ -1,6 +1,6 @@
-// enhancer-ui 0.2.1 sha256:845f1ab676029d6219efb6b652935138492bdf236380d53613ef2f0809218783 Generated file: edit the enhancer-ui repo instead.
+// enhancer-ui 0.3.0 sha256:ac12cd2b633998ed6399c5481fc58d7491ca0bb0330b0832c90a46e5de355efe Generated file: edit the enhancer-ui repo instead.
 const DS = (() => {
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const CSS = `
 :root {
   /* User settings. Set them from JS: root.style.setProperty('--ds-accent', value) */
@@ -130,6 +130,137 @@ const CSS = `
   pointer-events: none; visibility: hidden; opacity: 0; transition: opacity var(--ds-t-hover);
 }
 .ds-tip.show { visibility: visible; opacity: 1; }
+/* Switch. <span class="ds-switch" role="switch" aria-checked="true"><i></i></span> */
+.ds-switch {
+  position: relative; flex: none; width: 46px; height: 26px; padding: 0; border-radius: var(--ds-r-pill); cursor: pointer;
+  border: 1px solid var(--ds-line-3); background: var(--ds-bg-2);
+  transition: background var(--ds-t-hover), border-color var(--ds-t-hover);
+}
+.ds-switch i {
+  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: var(--ds-r-pill); background: var(--ds-text-4);
+  transition: transform var(--ds-t-hover) var(--ds-ease), width var(--ds-t-tap) var(--ds-ease), background var(--ds-t-hover);
+}
+.ds-switch[aria-checked="true"] { border-color: var(--ds-accent-line); background: var(--ds-accent-sel); }
+.ds-switch[aria-checked="true"] i { transform: translateX(20px); background: var(--ds-accent); }
+.ds-switch:active i { width: 24px; }                                   /* the thumb squishes under the finger */
+.ds-switch[aria-checked="true"]:active i { transform: translateX(14px); }
+
+/* Segment, 2 to 4 options. <div class="ds-seg" role="group" style="--n:3"><i></i><button aria-pressed="true">..</button>..</div> */
+.ds-seg {
+  position: relative; flex: none; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  padding: 2px; border-radius: var(--ds-r-pill); background: var(--ds-bg-2); border: 1px solid var(--ds-line-3);
+}
+.ds-seg > i {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n, 3)); border-radius: var(--ds-r-pill);
+  background: var(--ds-accent-sel); border: 1px solid var(--ds-accent-line); pointer-events: none;
+  transition: transform var(--ds-t-enter) var(--ds-ease);
+}
+.ds-seg button {
+  position: relative; min-width: 38px; height: 24px; padding: 0 10px; border: 0; border-radius: var(--ds-r-pill); background: transparent;
+  color: var(--ds-text-4); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--ds-t-hover);
+}
+.ds-seg button:is(:hover, [aria-pressed="true"], [aria-checked="true"]) { color: #fff; }
+.ds-seg:not(:has(> :is([aria-pressed="true"], [aria-checked="true"]))) > i { visibility: hidden; }
+.ds-seg:has(> :nth-child(3):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(100%); }
+.ds-seg:has(> :nth-child(4):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(200%); }
+.ds-seg:has(> :nth-child(5):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(300%); }
+
+/* Slider with its value beside it. Built by DS.range, which also keeps --fill right. */
+.ds-range { -webkit-appearance: none; appearance: none; width: 130px; min-width: 0; height: 4px; margin: 0; padding: 0; border: 0; border-radius: 2px; background: linear-gradient(90deg, var(--ds-accent) var(--fill), var(--ds-line-3) var(--fill)); cursor: pointer; }
+.ds-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.ds-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.ds-root .ds-range:focus-visible { outline-offset: 6px; }
+.ds-range-value { flex: none; width: 48px; color: var(--ds-text-0); font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Color choice. <button class="ds-swatch" aria-pressed="true" aria-label="Pink" style="--swatch: #ff24af"></button> */
+.ds-swatch { flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--swatch); cursor: pointer; }
+.ds-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--swatch); }
+/* Command palette: a list on the left, the selected row on the right. docs/palette-settings.html shows it in use. */
+.ds-backdrop {
+  position: fixed; inset: 0; z-index: var(--ds-z-top); display: flex; align-items: flex-start; justify-content: center;
+  padding: clamp(24px, calc(100vh - 802px), 16vh) 0 24px;  /* short windows move the panel up first, then shrink its body */
+  background: rgba(0, 0, 0, .5); backdrop-filter: blur(var(--ds-blur)); -webkit-backdrop-filter: blur(var(--ds-blur));
+  opacity: 0; visibility: hidden; transition: opacity var(--ds-t-enter) var(--ds-ease), visibility 0s linear var(--ds-t-enter);
+}
+.ds-backdrop.open { opacity: 1; visibility: visible; transition: opacity var(--ds-t-enter) var(--ds-ease), visibility 0s; }
+.ds-panel {
+  display: flex; flex-direction: column; width: min(1186px, 94vw); max-height: 100%; overflow: hidden;
+  background: var(--ds-glass-panel); border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-panel); box-shadow: var(--ds-shadow-panel);
+  color: var(--ds-text-1); transform: translateY(40px) scale(.95); transition: transform var(--ds-t-enter) var(--ds-ease);
+}
+.ds-backdrop.open .ds-panel { transform: none; }
+.ds-panel-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--ds-line-1); }
+.ds-panel-head > svg { flex: none; color: var(--ds-accent); }
+.ds-root .ds-panel-head input { flex: 1; min-width: 0; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--ds-text-1); font-size: 17px; }
+.ds-panel-body { flex: 0 1 640px; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 430px 1fr; }
+.ds-list { position: relative; overflow-y: auto; padding: 4px 0; border-right: 1px solid var(--ds-line-1); scrollbar-width: thin; }
+.ds-detail { min-width: 0; overflow-y: auto; padding: 20px 22px; }
+.ds-section {
+  display: flex; align-items: center; height: var(--ds-head-h); padding: 0 12px;
+  font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--ds-text-4);
+}
+.ds-row { position: relative; display: flex; align-items: center; gap: 12px; height: var(--ds-row-h); padding: 0 12px; color: var(--ds-text-1); cursor: pointer; }
+.ds-row.sel { background: var(--ds-accent-sel); color: #fff; }
+.ds-row-ico {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--ds-r-sm); overflow: hidden;
+  background: #1d1d1d; border: 1px solid var(--ds-line-1); color: #aaa;
+}
+.ds-row-ico.thumb { width: 64px; border-radius: 5px; }
+.ds-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ds-row-title, .ds-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-row-title { font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: #f2f2f2; }
+.ds-row-sub { font-size: 12px; line-height: 1.25; color: #8a8a8a; }
+.ds-row.sel .ds-row-title { color: #fff; }
+.ds-row.sel .ds-row-sub { color: #c4c4c4; }
+/* One highlight that slides between rows. With it in the list, the rows paint no background of their own. */
+.ds-hl { position: absolute; inset: 0 0 auto; height: var(--ds-row-h); background: var(--ds-accent-sel); pointer-events: none; transition: transform var(--ds-t-hover) var(--ds-ease); }
+.ds-list:has(> .ds-hl) .ds-row.sel { background: none; }
+/* The control of a row: a switch, a slider, a segment, swatches or a chevron. */
+.ds-row-end { flex: none; display: flex; align-items: center; gap: 10px; color: var(--ds-text-4); }
+.ds-row .ds-seg button { min-width: 0; }
+.ds-row.armed .ds-row-title { color: var(--ds-error-text); }
+/* The name of the open page, at the end of the search field. */
+.ds-panel-chip { flex: none; padding: 6px 12px; border: 1px solid var(--ds-line-3); border-radius: var(--ds-r-pill); background: var(--ds-bg-3); color: var(--ds-text-1); font-size: 12px; font-weight: 500; line-height: 14px; }
+.ds-panel-chip[hidden] { display: none; }
+
+/* ---------- Right side ---------- */
+.ds-detail-title { color: #fff; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.ds-detail p { max-width: 560px; margin: 6px 0 0; color: var(--ds-text-3); font-size: 13px; line-height: 1.55; }
+.ds-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* Live preview: a small copy of what the setting changes, drawn with gradients. Each script fills it. */
+.ds-preview { position: relative; margin-top: 20px; overflow: hidden; border: 1px solid var(--ds-line-1); border-radius: var(--ds-r-panel); background: var(--ds-bg-0); }
+.ds-preview.stage { aspect-ratio: 16 / 9; background: var(--ds-bg-media); }
+.ds-preview.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pv-tile, 130px), 1fr)); gap: var(--pv-gap, 8px); padding: 16px; }
+.ds-preview-tile { overflow: hidden; border-radius: var(--ds-r-lg); background: var(--ds-veil-1); }
+.ds-preview-tile.on { box-shadow: 0 0 0 2px var(--ds-accent); }
+.ds-preview-tile > i { display: block; aspect-ratio: 1; }
+.ds-preview-tile > span { display: block; padding: 8px 10px; overflow: hidden; color: var(--ds-text-1); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* Font sample. The font is set on the sample as --sample. */
+.ds-preview.font { padding: 22px; }
+.ds-root .ds-preview.font * { font-family: var(--sample) !important; }
+.ds-preview.font > b { display: block; color: #fff; font-size: 34px; font-weight: 700; line-height: 1.2; }
+
+/* Info, built by DS.info. */
+.ds-info-icon { display: block; margin-bottom: 12px; color: #fff; }
+.ds-detail .ds-info-version { margin-bottom: 14px; color: var(--ds-text-2); font-size: 15px; font-weight: 500; }
+.ds-info-heading { margin: 22px 0 10px; color: var(--ds-text-3); font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; }
+.ds-info-keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 0; color: var(--ds-text-2); font-size: 12px; }
+.ds-info-keys dt { display: flex; gap: 4px; }
+.ds-info-keys dd { margin: 0; }
+
+/* ---------- Phones: .ds-mobile on the html element ---------- */
+.ds-mobile .ds-panel-foot { display: none; }
+.ds-mobile .ds-root .ds-panel-head input { font-size: 16px; }  /* below 16px the browser zooms in on focus */
+.ds-mobile .ds-backdrop { align-items: flex-end; padding: 0; background: rgba(0, 0, 0, .55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ds-mobile .ds-panel { width: 100%; max-width: 560px; height: min(88dvh, 820px); border-radius: var(--ds-r-sheet) var(--ds-r-sheet) 0 0; transform: translateY(40px); }
+.ds-mobile .ds-panel-body { display: block; flex: 1; }          /* one pane at a time: list, then detail with a Back button */
+.ds-mobile .ds-list { height: 100%; border-right: 0; }
+.ds-mobile .ds-detail { display: none; height: 100%; padding: 14px 16px; }
+.ds-mobile .ds-panel.drill .ds-list { display: none; }
+.ds-mobile .ds-panel.drill .ds-detail { display: block; }
+.ds-mobile .ds-row { gap: 10px; }
+.ds-mobile .ds-row .ds-range { width: 96px; }
 `;
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -199,5 +330,36 @@ function bindTips(attr) {
   // Not 'scroll': a page that scrolls by itself under a still pointer would swallow the tooltip.
   ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
 }
-return { VERSION, CSS, el, footer, bindTips, hideTip };
+// A slider and its value: DS.range('Grid gap', { min: 4, max: 24, step: 2, unit: ' px' }, 8). Goes in a .ds-row-end.
+function range(label, { min, max, step = 1, unit = '' }, value) {
+  const input = el('input', 'ds-range'), both = document.createDocumentFragment();
+  input.type = 'range';
+  Object.assign(input, { min, max, step, tabIndex: -1 });
+  input.dataset.unit = unit;
+  input.setAttribute('aria-label', label);
+  both.append(input, el('span', 'ds-range-value'));
+  setRange(input, value);
+  return both;
+}
+
+// Moves a slider in place. Call it on every input event too: drawing the row again would end the drag.
+function setRange(input, value) {
+  input.value = value;
+  input.style.setProperty('--fill', ((input.value - input.min) / (input.max - input.min)) * 100 + '%');
+  if (input.nextElementSibling) input.nextElementSibling.textContent = input.value + input.dataset.unit;
+}
+// Fills the right side of the palette with the Info page of a script. `lines` are paragraphs, `shortcuts` is a list of [keys, label].
+function info(node, { icon, name, version, lines, shortcuts }) {
+  const list = el('dl', 'ds-info-keys');
+  shortcuts.forEach(([keys, label]) => {
+    const dt = el('dt');
+    keys.forEach((k) => dt.appendChild(el('kbd', 'ds-kbd', k)));
+    list.append(dt, el('dd', null, label));
+  });
+  const mark = el('span', 'ds-info-icon');
+  if (icon) mark.appendChild(icon);
+  node.replaceChildren(mark, el('div', 'ds-detail-title', name), el('p', 'ds-info-version', 'Version ' + version),
+    ...lines.map((line) => el('p', null, line)), el('div', 'ds-info-heading', 'Shortcuts'), list);
+}
+return { VERSION, CSS, el, footer, bindTips, hideTip, range, setRange, info };
 })();

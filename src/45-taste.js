@@ -277,7 +277,7 @@
     const items = FAVS.items;
     const root = el('div', 'rb-taste');
     d.appendChild(root);
-    root.appendChild(el('div', 'rb-pal-detail-title', 'Taste'));
+    root.appendChild(el('div', 'ds-detail-title', 'Taste'));
     root.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
     if (!items.length) {
       root.appendChild(el('div', 'rb-pal-detail-sub', 'Sync your favorites to see your taste.'));

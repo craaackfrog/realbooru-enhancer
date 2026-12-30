@@ -698,7 +698,7 @@
         return true;
       },
     };
-    // Each event can be switched off in Developer mode; a disabled one never starts, however it is asked for.
+    // Each event can be switched off in Settings; a disabled one never starts, however it is asked for.
     const FX_KEY = { sat: 'fxSat' };
     Object.keys(spawn).forEach((k) => {
       const f = spawn[k];

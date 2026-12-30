@@ -6,23 +6,23 @@
   function ensurePalette() {
     if (document.getElementById('rb-pal-backdrop')) return;
 
-    const backdrop = el('div', 'rb-root');
+    const backdrop = el('div', 'rb-root ds-root ds-backdrop');
     backdrop.id = 'rb-pal-backdrop';
     backdrop.innerHTML = `
-      <div id="rb-pal" role="dialog" aria-label="Command palette">
-        <div class="rb-pal-head">
+      <div id="rb-pal" class="ds-panel" role="dialog" aria-label="Command palette">
+        <div class="ds-panel-head">
           <span class="rb-pal-mode" id="rb-pal-mode"></span>
           <input id="rb-pal-input" type="text" placeholder="Search, or type / &gt; * to pick a mode" autocomplete="off" spellcheck="false">
-          <span class="rb-pal-chip" id="rb-pal-chip" hidden></span>
+          <span class="ds-panel-chip" id="rb-pal-chip" hidden></span>
         </div>
         <div class="rb-pal-prefixes" id="rb-pal-prefixes">
           <button type="button" data-prefix="/"><b>/</b>Search</button>
           <button type="button" data-prefix="&gt;"><b>&gt;</b>Commands</button>
           <button type="button" data-prefix="*"><b>*</b>Favorites</button>
         </div>
-        <div class="rb-pal-body">
-          <div class="rb-pal-list" id="rb-pal-list" role="listbox"></div>
-          <div class="rb-pal-detail" id="rb-pal-detail"></div>
+        <div class="ds-panel-body">
+          <div class="ds-list" id="rb-pal-list" role="listbox"></div>
+          <div class="ds-detail" id="rb-pal-detail"></div>
         </div>
         <div class="ds-panel-foot"></div>
       </div>`;
@@ -47,7 +47,7 @@
         PAL.input.blur();
         PAL.input.focus();
       });
-      const head = backdrop.querySelector('.rb-pal-head');
+      const head = backdrop.querySelector('.ds-panel-head');
       const back = el('button', 'rb-pal-back');
       back.type = 'button';
       back.setAttribute('aria-label', 'Back');
@@ -97,10 +97,21 @@
     });
     // Clicks in the list or detail pane keep focus in the input. Form fields there take the focus themselves.
     [PAL.list, PAL.detail].forEach((n) => n.addEventListener('mousedown', (e) => {
-      if (e.target.closest('input, textarea, select, label')) return;
-      if (!e.target.closest('button')) e.preventDefault();
+      if (e.target.closest('input, textarea, select, label')) return; // a slider gives the focus back when it is let go
+      if (n === PAL.list || !e.target.closest('button')) e.preventDefault();
       PAL.input.focus();
     }));
+
+    // In place, not renderPalette(): a new row would end the drag.
+    PAL.list.addEventListener('input', (e) => {
+      const index = [...PAL.list.querySelectorAll('.ds-row')].indexOf(e.target.closest('.ds-row'));
+      if (index !== PAL.index) selectRow(index);
+      const r = PAL.rows[index];
+      store(r.range.key, Number(e.target.value));
+      DS.setRange(e.target, settings[r.range.key]);
+      renderDetail(r);
+    });
+    PAL.list.addEventListener('change', () => PAL.input.focus());
 
     // Esc inside a form field in the detail pane goes back to the search box.
     PAL.detail.addEventListener('keydown', (e) => {
@@ -112,11 +123,12 @@
 
     PAL.input.addEventListener('input', () => {
       const v = PAL.input.value;
-      if (!PAL.mode && /^[/>*]/.test(v)) {
+      // On its own, a prefix switches the mode from anywhere, also from the Settings page.
+      if (PAL.mode ? /^[/>*]$/.test(v) : /^[/>*]/.test(v)) {
         PAL.mode = v.charAt(0);
         PAL.input.value = v.slice(1);
       }
-      PAL.settingsView = null;
+      openMode(PAL.mode);
       if (MOBILE) palUndrill();
       renderPalette(false);
       scheduleRemote();
@@ -136,6 +148,9 @@
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         stepPalette(e.key === 'ArrowDown' ? 1 : -1);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && canTurn(PAL.rows[PAL.index])) {
+        e.preventDefault();
+        PAL.rows[PAL.index].turn(e.key === 'ArrowRight' ? 1 : -1);
       } else if (e.key === 'PageDown' || e.key === 'PageUp') {
         e.preventDefault();
         for (let i = 0; i < 8; i++) stepPalette(e.key === 'PageDown' ? 1 : -1);
@@ -156,10 +171,10 @@
         if (SKY.closeFocus && SKY.closeFocus()) {
           // backed out of a focused star
         } else if (PAL.settingsView) {
-          setSettingsView(null);
+          leaveSettingsView();
         } else if (PAL.input.value || PAL.mode) {
           PAL.input.value = '';
-          PAL.mode = '';
+          openMode('');
           renderPalette(false);
         } else {
           closePalette();
@@ -167,7 +182,7 @@
       } else if (e.key === 'Backspace' && !PAL.input.value) {
         if (PAL.settingsView) {
           e.preventDefault();
-          setSettingsView(null);
+          leaveSettingsView();
         } else if (PAL.mode) {
           e.preventDefault();
           PAL.mode = '';
@@ -182,8 +197,7 @@
 
     PAL.prefixRow.querySelectorAll('button[data-prefix]').forEach((b) => {
       b.addEventListener('click', () => {
-        PAL.mode = b.dataset.prefix;
-        PAL.settingsView = null;
+        openMode(b.dataset.prefix);
         PAL.input.value = '';
         PAL.input.focus();
         renderPalette(false);
@@ -192,26 +206,26 @@
   }
 
   // Mobile: Sky, Taste and Info open full-screen inside the sheet, with a Back button.
-  function palDrilled() { return !!(MOBILE && PAL.backdrop && PAL.backdrop.querySelector('#rb-pal.rb-drill')); }
+  function palDrilled() { return !!(MOBILE && PAL.backdrop && PAL.backdrop.querySelector('#rb-pal.drill')); }
   function palDrill(row) {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
     if (!box) return;
-    box.classList.add('rb-drill');
+    box.classList.add('drill');
     PAL.input.readOnly = true; // keep the keyboard down while a pane is open
     PAL.input.blur();
     requestAnimationFrame(() => renderDetail(row));
   }
   function palUndrill() {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
-    if (!box || !box.classList.contains('rb-drill')) return;
-    box.classList.remove('rb-drill');
+    if (!box || !box.classList.contains('drill')) return;
+    box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
   }
 
   // Name + stylesheet URL form for a custom font. Saves, applies, then returns to the picker.
   function renderCustomFontForm(d, target) {
-    d.appendChild(el('div', 'rb-pal-detail-title', 'New font'));
+    d.appendChild(el('div', 'ds-detail-title', 'New font'));
     const note = document.createElement('div');
     note.className = 'rb-cf-note';
     note.textContent = 'The name must match the font family declared by the stylesheet.';
@@ -259,11 +273,21 @@
       loadCustomFonts();
       palUndrill();
       save(target === 'logo' ? 'logoFont' : 'fontFamily', 'custom:' + name);
-      setSettingsView(target);
+      leaveSettingsView();
     });
     nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); urlIn.focus(); } });
     if (!MOBILE) nameIn.focus();
   }
+
+  // Leaves any settings page for the list of a mode.
+  function openMode(mode) {
+    PAL.mode = mode;
+    PAL.settingsView = null;
+    PAL.trail = [];
+  }
+
+  // Left and right change the selected value. Once there is text they move the cursor.
+  function canTurn(r) { return !!(r && r.turn && !PAL.input.value); }
 
   // What Enter does on a row, for the footer.
   function enterLabel(r) {
@@ -271,9 +295,9 @@
     if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
     if (r.kind === 'suggest') return 'Complete';
     if (r.kind === 'link') return 'Search';
-    if (r.kind !== 'cmd') return '';
+    if (r.kind !== 'cmd' || r.range) return '';
     if (typeof r.toggle === 'boolean') return 'Toggle';
-    if (r.seg) return 'Change';
+    if (r.turn) return 'Next';
     if (r.chevron) return 'Open';
     if (String(r.id).startsWith('back')) return 'Back';
     return PAL.settingsView ? 'Select' : 'Run';
@@ -281,8 +305,9 @@
 
   function renderFoot(row) {
     const left = [[['\u2191', '\u2193'], 'Move']], label = enterLabel(row);
+    if (canTurn(row)) left.push([['\u2190', '\u2192'], 'Change']);
     if (label) left.push([['Enter'], label]);
-    DS.footer(PAL.foot, left, [[['Esc'], 'Close']]);
+    DS.footer(PAL.foot, left, [[['Esc'], PAL.settingsView ? 'Back' : PAL.input.value || PAL.mode ? 'Clear' : 'Close']]);
   }
 
   function renderDetail(row) {
@@ -291,12 +316,13 @@
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
     if (!row) {
-      d.appendChild(el('div', 'rb-pal-detail-title', 'Command palette'));
+      d.appendChild(el('div', 'ds-detail-title', 'Command palette'));
       return;
     }
 
     if (row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
     if (row.kind === 'info') { renderInfoPane(d); return; }
+    if (row.kind === 'data') { renderDataPane(d); return; }
     if (row.kind === 'sky') {
       try { renderSkyPane(d); } catch (e) {
         console.error('[Realbooru Enhancer] Sky:', e);
@@ -314,7 +340,7 @@
         img.src = it.thumb;
         d.appendChild(img);
       }
-      d.appendChild(el('div', 'rb-pal-detail-title', 'Post #' + it.id));
+      d.appendChild(el('div', 'ds-detail-title', 'Post #' + it.id));
       d.appendChild(el('div', 'rb-pal-detail-sub',
         (it.video ? 'Video' : 'Image') + (isFav(it.id) ? ' · favorited' : '')));
       // The listing's title splits multi-word tags, so the real list comes from the post page.
@@ -327,7 +353,7 @@
           .catch(() => { if (tagsHost.isConnected) tagsHost.replaceChildren(el('div', 'rb-card-empty', 'Could not load tags.')); });
       }
 
-      const actions = el('div', 'rb-pal-actions');
+      const actions = el('div', 'ds-detail-actions');
       const open = el('button', 'rb-btn', 'Open in viewer');
       open.type = 'button';
       open.addEventListener('click', () => activatePalette());
@@ -341,36 +367,23 @@
       return;
     }
 
-    d.appendChild(el('div', 'rb-pal-detail-title', row.title || ''));
+    d.appendChild(el('div', 'ds-detail-title', row.title || ''));
+    if (row.kind === 'cmd') {
+      d.appendChild(el('p', null, row.detail || row.sub || ''));
+      if (row.fam) d.appendChild(pvFont(row.fam, row.famW || 700, PAL.settingsView === 'logo'));
+      else if (row.preview) d.appendChild(PREVIEWS[row.preview]());
+      return;
+    }
     if (row.sub) d.appendChild(el('div', 'rb-pal-detail-sub', row.sub));
     if (row.detail) d.appendChild(el('div', 'rb-pal-detail-body', row.detail));
     if (row.kind === 'link' && row.tag) {
-      const bar = el('div', 'rb-pal-actions');
+      const bar = el('div', 'ds-detail-actions');
       const site = el('button', 'rb-btn rb-btn-ghost', 'Open on site');
       site.type = 'button';
       site.addEventListener('click', () => openSearch(row.tag, true));
       bar.append(site);
 
       d.appendChild(bar);
-    }
-
-    if (PAL.settingsView === 'accent') {
-      const sec = el('div', 'rb-pal-detail-section');
-      sec.appendChild(el('div', 'rb-pal-detail-section-title', 'Presets'));
-      const sw = el('div', 'rb-pal-swatches');
-      ACCENT_PRESETS.forEach(([hex]) => {
-        const s = el('button', 'rb-pal-swatch' + (settings.accentColor.toLowerCase() === hex.toLowerCase() ? ' on' : ''));
-        s.type = 'button';
-        s.style.background = hex;
-        setTip(s, hex);
-        s.addEventListener('click', (e) => {
-          e.stopPropagation();
-          save('accentColor', hex);
-        });
-        sw.appendChild(s);
-      });
-      sec.appendChild(sw);
-      d.appendChild(sec);
     }
 
   }
@@ -380,7 +393,7 @@
     const { prefix, text } = parseQuery();
 
     let chipLabel = MODE_CHIP[prefix] || '';
-    if (PAL.settingsView) chipLabel = { root: 'Settings', accent: 'Accent', logo: 'Logo font', cfont: 'Custom font', dev: 'Developer' }[PAL.settingsView] || 'Font';
+    if (PAL.settingsView) chipLabel = VIEW_NAMES[PAL.settingsView];
     PAL.chip.textContent = chipLabel;
     PAL.chip.hidden = !chipLabel;
     if (chipLabel && chipLabel !== PAL.lastChip) retrig(PAL.chip, 'rb-morph', 500);
@@ -404,7 +417,7 @@
     const modeKey = prefix + '|' + (PAL.settingsView || '');
     const stag = modeKey !== PAL.lastMode && !moOff();
     PAL.lastMode = modeKey;
-    const list = PAL.list;
+    const list = PAL.list, scroll = keepIndex ? list.scrollTop : 0;
     list.textContent = '';
     if (!built.length) {
       list.appendChild(el('div', 'rb-pal-empty', 'Nothing here.'));
@@ -415,7 +428,7 @@
     let selectable = -1;
     built.forEach((r) => {
       if (r.kind === 'hdr') {
-        list.appendChild(el('div', 'rb-pal-hdr', r.title));
+        list.appendChild(el('div', 'ds-section', r.title));
         return;
       }
       if (r.kind === 'empty') {
@@ -424,11 +437,11 @@
       }
       selectable += 1;
       const idx = selectable;
-      const row = el('div', 'rb-pal-row' + (idx === PAL.index ? ' sel' : ''));
+      const row = el('div', 'ds-row' + (idx === PAL.index ? ' sel' : '') + (r.armed ? ' armed' : ''));
       row.setAttribute('role', 'option');
       if (stag && idx < 9) { row.classList.add('rb-stag'); row.style.setProperty('--i', String(idx)); }
 
-      const ico = el('div', 'rb-pal-ico' + (r.thumb ? ' rb-pal-ico-thumb' : ''));
+      const ico = el('div', 'ds-row-ico' + (r.thumb ? ' thumb' : ''));
       if (r.thumb) {
         const img = el('img');
         img.alt = '';
@@ -439,101 +452,105 @@
         ico.appendChild(iconNode(r.ico || 'search', 16));
       }
 
-      const txt = el('div', 'rb-pal-txt');
-      const tt = el('div', 'rb-pal-t', r.title);
-      if (r.fam) { tt.style.fontFamily = r.fam; if (r.famW) tt.style.fontWeight = String(r.famW); }
+      const txt = el('div', 'ds-row-txt');
+      const tt = el('div', 'ds-row-title', r.title);
+      if (r.fam) { tt.style.setProperty('font-family', r.fam, 'important'); if (r.famW) tt.style.fontWeight = String(r.famW); }
       txt.appendChild(tt);
-      if (r.sub) txt.appendChild(el('div', 'rb-pal-s', r.sub));
+      if (r.sub) txt.appendChild(el('div', 'ds-row-sub', r.sub));
       row.append(ico, txt);
 
-      if (typeof r.toggle === 'boolean') {
-        const tog = el('span', 'rb-pal-tog' + (r.toggle ? ' on' : ''));
-        tog.setAttribute('role', 'switch');
-        tog.setAttribute('aria-checked', r.toggle ? 'true' : 'false');
-        tog.appendChild(el('i'));
-        PAL.togPrev = PAL.togPrev || {};
-        const was = PAL.togPrev[r.id];
-        PAL.togPrev[r.id] = r.toggle;
-        if (was !== undefined && was !== r.toggle && !moOff()) {
-          tog.classList.toggle('on', was);
-          requestAnimationFrame(() => requestAnimationFrame(() => tog.classList.toggle('on', r.toggle)));
-        }
-        row.appendChild(tog);
-      }
-      if (r.seg) {
-        const sg = el('span', 'rb-pal-seg');
-        sg.setAttribute('role', 'radiogroup');
-        sg.style.setProperty('--n', String(r.seg.labels.length));
-        const ind = el('i');
-        sg.appendChild(ind);
-        r.seg.labels.forEach((lab, i) => {
-          const b = el('button', 'rb-pal-seg-b' + (i === r.seg.index ? ' on' : ''), lab);
-          b.type = 'button';
-          b.setAttribute('role', 'radio');
-          b.setAttribute('aria-checked', i === r.seg.index ? 'true' : 'false');
-          b.addEventListener('click', (e) => { e.stopPropagation(); if (i !== r.seg.index) r.seg.pick(i); });
-          sg.appendChild(b);
-        });
-        PAL.segPrev = PAL.segPrev || {};
-        const prevI = PAL.segPrev[r.id];
-        PAL.segPrev[r.id] = r.seg.index;
-        const place = (k) => { ind.style.transform = 'translateX(' + (k * 100) + '%)'; };
-        if (prevI !== undefined && prevI !== r.seg.index && !moOff()) {
-          place(prevI);
-          requestAnimationFrame(() => requestAnimationFrame(() => place(r.seg.index)));
-        } else place(r.seg.index);
-        row.appendChild(sg);
-      }
-      if (r.chevron) {
-        const ch = el('span', 'rb-pal-chevron');
-        ch.appendChild(iconNode('chevron', 16));
-        row.appendChild(ch);
-      }
-
-      row.addEventListener('mouseenter', () => {
-        if (MOBILE) return; // touch: the detail opens on tap, not on hover
-        PAL.index = idx;
-        list.querySelectorAll('.rb-pal-row').forEach((n, i) => n.classList.toggle('sel', i === idx));
-        placeHl(true);
-        renderDetail(PAL.rows[idx]);
+      row.appendChild(rowControl(r));
+      row.addEventListener('mousemove', (e) => {
+        // Touch opens the detail on a tap. A row that slides under a still pointer is not a hover, and a drag keeps its row.
+        if (MOBILE || e.buttons || idx === PAL.index || (!e.movementX && !e.movementY)) return;
+        selectRow(idx);
       });
-      row.addEventListener('click', () => {
-        PAL.index = idx;
-        if (MOBILE && (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'form')) { palDrill(r); return; }
-        activatePalette();
+      row.addEventListener('click', (e) => {
+        if (idx !== PAL.index) selectRow(idx);
+        if (MOBILE && ['sky', 'taste', 'info', 'data', 'form'].includes(r.kind)) { palDrill(r); return; }
+        const option = e.target.closest('[data-i]');
+        if (option) r.pick(Number(option.dataset.i));
+        else if (!r.turn) activatePalette(); // a click beside a slider or a segment only selects the row
       });
       list.appendChild(row);
     });
 
-    placeHl(false);
+    placeHl();
+    list.scrollTop = scroll;
     if (!MOBILE || palDrilled()) renderDetail(PAL.rows[PAL.index] || null);
   }
 
-  // One highlight pill that slides between rows instead of each row lighting up on its own.
-  function placeHl(animate) {
-    const list = PAL.list;
-    if (!list) return;
-    const sel = list.querySelector('.rb-pal-row.sel');
-    let hl = list.querySelector('.rb-pal-hl');
-    // Without motion the row paints its own background.
-    if (!sel || moOff()) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
-    if (!hl) { hl = el('div', 'rb-pal-hl'); list.insertBefore(hl, list.firstChild); animate = false; }
-    list.classList.add('rb-hl-on');
-    if (!animate) hl.style.transition = 'none';
-    hl.style.width = sel.offsetWidth + 'px';
-    hl.style.height = sel.offsetHeight + 'px';
-    hl.style.transform = 'translate(' + sel.offsetLeft + 'px,' + sel.offsetTop + 'px)';
-    if (!animate) { void hl.offsetWidth; hl.style.transition = ''; }
+  // The one control of a row. A changed switch or segment starts at its old value and slides.
+  function rowControl(r) {
+    const end = el('span', 'ds-row-end');
+    const slide = (value, show) => {
+      const was = PAL.shown[r.id];
+      PAL.shown[r.id] = value;
+      if (was === undefined || was === value || moOff()) { show(value); return; }
+      show(was);
+      requestAnimationFrame(() => requestAnimationFrame(() => show(value)));
+    };
+    if (typeof r.toggle === 'boolean') {
+      const sw = end.appendChild(el('span', 'ds-switch'));
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-label', r.title);
+      sw.appendChild(el('i'));
+      slide(r.toggle, (on) => sw.setAttribute('aria-checked', on ? 'true' : 'false'));
+    } else if (r.range) {
+      end.appendChild(DS.range(r.title, r.range, settings[r.range.key]));
+    } else if (r.seg) {
+      const seg = end.appendChild(el('span', 'ds-seg'));
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', r.title);
+      seg.style.setProperty('--n', String(r.seg.labels.length));
+      seg.appendChild(el('i'));
+      const all = r.seg.labels.map((label, i) => {
+        const b = seg.appendChild(el('button', null, label));
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.dataset.i = i;
+        return b;
+      });
+      slide(r.seg.index, (at) => all.forEach((b, i) => b.setAttribute('aria-pressed', i === at ? 'true' : 'false')));
+    } else if (r.swatches) {
+      r.swatches.forEach(([hex, name], i) => {
+        const b = end.appendChild(el('button', 'ds-swatch'));
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.dataset.i = i;
+        b.style.setProperty('--swatch', hex);
+        b.setAttribute('aria-pressed', settings.accentColor.toLowerCase() === hex.toLowerCase() ? 'true' : 'false');
+        setTip(b, name);
+      });
+    } else if (r.chevron) {
+      end.appendChild(iconNode('chevron', 14));
+    }
+    return end;
+  }
+
+  // One highlight that slides between rows instead of each row lighting up on its own.
+  function placeHl() {
+    const sel = PAL.list.querySelector('.ds-row.sel');
+    let hl = PAL.list.querySelector('.ds-hl');
+    if (!sel) { if (hl) hl.remove(); return; }
+    if (!hl) { hl = el('div', 'ds-hl'); PAL.list.insertBefore(hl, PAL.list.firstChild); }
+    hl.style.transform = 'translateY(' + sel.offsetTop + 'px)';
+  }
+
+  function selectRow(index, scroll) {
+    PAL.index = index;
+    const r = PAL.rows[index];
+    // Moving away takes the second press of "Reset settings" back.
+    if (PAL.armed && (!r || r.id !== PAL.armed)) { PAL.armed = null; renderPalette(true); }
+    const nodes = PAL.list.querySelectorAll('.ds-row');
+    nodes.forEach((n, i) => { n.classList.toggle('sel', i === index); n.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
+    placeHl();
+    if (scroll && nodes[index]) nodes[index].scrollIntoView({ block: 'nearest' });
+    if (!MOBILE || palDrilled()) renderDetail(r || null);
   }
 
   function stepPalette(dir) {
-    if (!PAL.rows.length) return;
-    PAL.index = (PAL.index + dir + PAL.rows.length) % PAL.rows.length;
-    const nodes = PAL.list.querySelectorAll('.rb-pal-row');
-    nodes.forEach((n, i) => n.classList.toggle('sel', i === PAL.index));
-    placeHl(true);
-    if (nodes[PAL.index]) nodes[PAL.index].scrollIntoView({ block: 'nearest' });
-    renderDetail(PAL.rows[PAL.index]);
+    if (PAL.rows.length) selectRow((PAL.index + dir + PAL.rows.length) % PAL.rows.length, true);
   }
 
   // Puts a query in the palette input and loads its results here.
@@ -576,7 +593,7 @@
       if (PAL.open) renderPalette(true);
       return;
     }
-    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'form') return;
+    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
     if (r.kind === 'suggest') {
       applySuggestion(r.value);
       return;
@@ -668,6 +685,7 @@
     PAL.lastMode = undefined;
     if (!PAL.open) return;
     PAL.open = false;
+    PAL.armed = null;
     if (MOBILE) { palUndrill(); if (PAL.input) PAL.input.setAttribute('inputmode', 'none'); }
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');

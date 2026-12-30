@@ -59,7 +59,7 @@ const STORE = {
     await p.keyboard.press('Tab'); await p.keyboard.press('Escape'); await p.waitForTimeout(500); ok(await p.tip() === null, 'a key press hides it');
 
     await p.keyboard.press('Shift+Space'); await p.waitForSelector('#rb-pal-backdrop.open'); await p.waitForTimeout(400);
-    await p.locator('.rb-pal-row', { hasText: 'Taste' }).first().click(); await p.waitForSelector('.rb-taste');
+    await p.locator('.ds-row', { hasText: 'Taste' }).first().click(); await p.waitForSelector('.rb-taste');
     const dot = p.locator('.rb-sigil circle[data-rb-tip]').first();
     if (await dot.count()) { await dot.hover(); await p.waitForTimeout(600); ok(!!(await p.tip()), 'taste shape dot, above the palette: ' + await p.tip()); }
     else ok(false, 'taste shape has dots');

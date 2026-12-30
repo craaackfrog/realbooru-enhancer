@@ -14,7 +14,10 @@
     chip: null,
     modeIco: null,
     prefixRow: null,
-    settingsView: null, // null | 'root' | 'accent' | 'font'
+    settingsView: null, // null | 'root' | 'font' | 'logo' | 'cfont'
+    trail: [], // the pages behind the open one, as [view, row id]
+    shown: {}, // the last drawn value of each switch and segment, by row id
+    armed: null, // id of a row that acts on its second press
   };
 
   function pageTags(filter) {
@@ -159,13 +162,28 @@
     return t ? t.slice(0, 120) : 'Post #' + rec.id;
   }
 
-  function topCommands(filter) {
-    const q = (filter || '').toLowerCase();
-    const list = [
+  const DATA_ROW = { kind: 'data', id: 'data', title: 'Sync & backup', sub: 'Your data and its size', words: 'cloud cloudflare storage cache export import restore', ico: 'refresh' };
+
+  function wipe(id, title, sub, keys, ask) {
+    return {
+      kind: 'cmd', id, title, sub, ico: 'trash', detail: ask,
+      run: () => {
+        if (!window.confirm(ask)) return;
+        keys.forEach((k) => dropPref(k));
+        FT = null;
+        TT = null;
+        starSetCache = null;
+        document.dispatchEvent(new CustomEvent('rb-stars'));
+      },
+    };
+  }
+
+  function commandRows() {
+    return [
       {
         kind: 'cmd',
         id: 'fav-only',
-        title: favOnly ? 'Show favorites only: On' : 'Show favorites only: Off',
+        title: 'Show favorites only',
         sub: 'Hide non-favorited posts on this page',
         ico: 'heart',
         toggle: favOnly,
@@ -185,20 +203,97 @@
         kind: 'cmd',
         id: 'settings',
         title: 'Settings',
-        sub: 'Accent, font, behavior',
+        sub: 'Appearance, feed, previews, Sky',
+        words: 'preferences options',
         ico: 'settings',
         chevron: true,
-        detail: 'Accent color, font, insult toasts, badges, keyboard navigation and motion.',
-        run: () => { PAL.settingsView = 'root'; PAL.mode = '>'; PAL.input.value = ''; renderPalette(false); },
+        detail: 'Every setting, by section. You can also type its name from here.',
+        run: () => { PAL.mode = '>'; PAL.input.value = ''; openSettingsView('root'); },
       },
       {
         kind: 'info',
         id: 'info',
-        title: 'Info & backup',
-        sub: 'Version, data and shortcuts',
+        title: 'Info',
+        sub: 'Version and shortcuts',
+        words: 'about help keys credits',
         ico: 'info',
-        detail: '',
       },
+      DATA_ROW,
+      {
+        kind: 'cmd',
+        id: 'sync-site-favs',
+        title: 'Sync site favorites',
+        sub: siteSyncedText(),
+        ico: 'heart',
+        detail: 'Reads every page of your Realbooru favorites into the local cache that drives badges and * mode. Changes made on the site appear after the next sync.',
+        run: () => { syncSiteFavorites(); },
+      },
+      {
+        kind: 'cmd',
+        id: 'clear-site-favs',
+        title: 'Clear favorite cache',
+        sub: 'Forgets the cache only',
+        ico: 'trash',
+        detail: 'Empties the local cache. Your Realbooru account is not changed; run Sync to rebuild the cache.',
+        run: () => { clearSiteFavs(); if (PAL.open) renderPalette(true); },
+      },
+      {
+        kind: 'cmd',
+        id: 'rescan',
+        title: 'Rescan page',
+        sub: 'Enhance thumbnails added by infinite scroll',
+        ico: 'search',
+        detail: 'Runs the enhancer over the current grid again.',
+        run: () => { scanThumbs(); showToast('Page rescanned.', 'neutral'); },
+      },
+      {
+        kind: 'cmd',
+        id: 'clear-history',
+        title: 'Clear search history',
+        sub: 'Remove recent palette searches',
+        ico: 'trash',
+        detail: 'Wipes locally stored recent searches used by the palette.',
+        run: () => { clearSearchHistory(); renderPalette(true); },
+      },
+      ...(cloudOn() ? [{
+        kind: 'cmd', id: 'sync-now', title: 'Sync now', sub: 'With your other browsers', words: 'cloud cloudflare', ico: 'shuffle',
+        detail: 'Sends and fetches changes through your sync worker now.',
+        run: () => { cloudSync(); },
+      }] : []),
+      wipe('clear-tags', 'Clear scanned tags', 'Full tags and tag types', ['rb_fav_tags', 'rb_tag_types'], 'Delete the scanned tags? Taste and orbits fall back to partial tags until you scan again.'),
+      wipe('clear-pos', 'Clear star positions', 'Sky layout goes back to automatic', ['rb_star_pos'], 'Delete dragged star positions? The sky lays itself out again.'),
+      wipe('clear-log', 'Clear favorite log', 'Active hours start over', ['rb_fav_log', 'rb_fav_at'], 'Delete the favorite log and dates used for Active hours and insights?'),
+      {
+        kind: 'cmd', id: 'sky-event', title: 'Play a sky event', sub: SKY_FX_LABELS.join(', '), ico: 'star',
+        detail: 'Plays it the next time the Sky is on screen.',
+        run: () => { SKY.queue = (SKY.queue || []).concat(SKY_FX); showToast('Queued for the Sky.', 'neutral'); },
+      },
+      {
+        kind: 'cmd', id: 'backup-settings', title: 'Back up settings', sub: 'A copy kept in this browser', ico: 'settings',
+        detail: 'Saves your settings, stars and pins. A new backup replaces the last one.',
+        run: () => backupSettings(),
+      },
+      {
+        kind: 'cmd', id: 'restore-settings', title: 'Restore settings', sub: 'From the last settings backup', ico: 'back',
+        detail: 'Puts the last settings backup back and reloads the page. Asks first.',
+        run: restoreSettings,
+      },
+      {
+        kind: 'cmd', id: 'export-data', title: 'Save data to a file', sub: 'Everything the script stores', words: 'export backup download', ico: 'image',
+        detail: 'Downloads one JSON file with your settings, stars and caches.',
+        run: exportData,
+      },
+      {
+        kind: 'cmd', id: 'import-data', title: 'Load data from a file', sub: 'Replaces what is stored now', words: 'import restore upload', ico: 'image',
+        detail: 'Loads a file made by “Save data to a file” and reloads the page. Asks first.',
+        run: importData,
+      },
+    ];
+  }
+
+  // Pages of the site. The bare ">" list leaves them out.
+  function linkRows() {
+    return [
       {
         kind: 'cmd',
         id: 'random',
@@ -235,67 +330,23 @@
         detail: 'Browse pools on Realbooru.',
         run: () => { location.href = '/index.php?page=pool&s=list'; },
       },
-      {
-        kind: 'cmd',
-        id: 'debug-blur',
-        title: 'Debug blur: ' + (settings.debugBlur ? 'On' : 'Off'),
-        sub: 'Blur all images and videos for screenshots',
-        ico: 'image',
-        toggle: !!settings.debugBlur,
-        detail: 'Blurs every image and video on the page, the viewer and the palette, so screenshots can be shared.',
-        run: () => save('debugBlur', !settings.debugBlur),
-      },
-      {
-        kind: 'cmd',
-        id: 'debug-px-top',
-        title: 'Debug blur strength: ' + settings.debugBlurPx + 'px',
-        sub: 'Cycles 0 → 2 → 4 → 8 → 16 → 24 px',
-        ico: 'settings',
-        detail: 'How strong the debug blur is. Lower is easier to see; 0 is no blur.',
-        run: () => {
-          const cycle = [0, 2, 4, 8, 16, 24];
-          const i = cycle.indexOf(Number(settings.debugBlurPx));
-          save('debugBlurPx', cycle[(i + 1) % cycle.length]);
-        },
-      },
-      {
-        kind: 'cmd',
-        id: 'sync-site-favs',
-        title: 'Sync site favorites',
-        sub: siteSyncedText(),
-        ico: 'heart',
-        detail: 'Reads every page of your Realbooru favorites into the local cache that drives badges and * mode. Changes made on the site appear after the next sync.',
-        run: () => { syncSiteFavorites(); },
-      },
-      {
-        kind: 'cmd',
-        id: 'clear-site-favs',
-        title: 'Clear favorite cache',
-        sub: 'Forgets the cache only',
-        ico: 'trash',
-        detail: 'Empties the local cache. Your Realbooru account is not changed; run Sync to rebuild the cache.',
-        run: () => { clearSiteFavs(); if (PAL.open) renderPalette(true); },
-      },
-      {
-        kind: 'cmd',
-        id: 'rescan',
-        title: 'Rescan page',
-        sub: 'Enhance thumbnails added by infinite scroll',
-        ico: 'search',
-        detail: 'Runs the enhancer over the current grid again.',
-        run: () => { scanThumbs(); showToast('Page rescanned.', 'neutral'); },
-      },
-      {
-        kind: 'cmd',
-        id: 'clear-history',
-        title: 'Clear search history',
-        sub: 'Remove recent palette searches',
-        ico: 'trash',
-        detail: 'Wipes locally stored recent searches used by the palette.',
-        run: () => { clearSearchHistory(); renderPalette(false); },
-      },
     ];
-    if (!q) return list;
-    return list.filter((c) => (c.title + ' ' + c.sub).toLowerCase().includes(q));
   }
 
+  // Every command and every setting that holds all the words, each once. The site's pages join a search made in ">".
+  // A search for posts matches only from the start of a word, so a tag does not drag in half the settings.
+  function commandModeRows(text) {
+    const inMode = PAL.mode === '>';
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const settingRows = settingsGroups();
+    const taken = settingRows.flatMap((g) => g[1].map((r) => r.id));
+    const groups = [['Commands', commandRows().filter((r) => !taken.includes(r.id))], ...settingRows];
+    if (inMode && words.length) groups.push(['Go to', linkRows()]);
+    return groups.flatMap(([name, rows]) => {
+      const hits = rows.filter((r) => {
+        const hay = ' ' + [name, r.title, r.sub, r.words, ...(r.seg ? r.seg.labels : []), ...(r.swatches || []).map((c) => c[1])].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(inMode ? w : ' ' + w));
+      });
+      return hits.length ? [{ kind: 'hdr', title: name }, ...hits] : [];
+    });
+  }

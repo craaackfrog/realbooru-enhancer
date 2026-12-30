@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.60.3
+// @version      1.61.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.60.3';
+  const VERSION = '1.61.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -65,9 +65,9 @@
     return out;
   }
 
-// enhancer-ui 0.2.1 sha256:845f1ab676029d6219efb6b652935138492bdf236380d53613ef2f0809218783 Generated file: edit the enhancer-ui repo instead.
+// enhancer-ui 0.3.0 sha256:ac12cd2b633998ed6399c5481fc58d7491ca0bb0330b0832c90a46e5de355efe Generated file: edit the enhancer-ui repo instead.
 const DS = (() => {
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 const CSS = `
 :root {
   /* User settings. Set them from JS: root.style.setProperty('--ds-accent', value) */
@@ -197,6 +197,137 @@ const CSS = `
   pointer-events: none; visibility: hidden; opacity: 0; transition: opacity var(--ds-t-hover);
 }
 .ds-tip.show { visibility: visible; opacity: 1; }
+/* Switch. <span class="ds-switch" role="switch" aria-checked="true"><i></i></span> */
+.ds-switch {
+  position: relative; flex: none; width: 46px; height: 26px; padding: 0; border-radius: var(--ds-r-pill); cursor: pointer;
+  border: 1px solid var(--ds-line-3); background: var(--ds-bg-2);
+  transition: background var(--ds-t-hover), border-color var(--ds-t-hover);
+}
+.ds-switch i {
+  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: var(--ds-r-pill); background: var(--ds-text-4);
+  transition: transform var(--ds-t-hover) var(--ds-ease), width var(--ds-t-tap) var(--ds-ease), background var(--ds-t-hover);
+}
+.ds-switch[aria-checked="true"] { border-color: var(--ds-accent-line); background: var(--ds-accent-sel); }
+.ds-switch[aria-checked="true"] i { transform: translateX(20px); background: var(--ds-accent); }
+.ds-switch:active i { width: 24px; }                                   /* the thumb squishes under the finger */
+.ds-switch[aria-checked="true"]:active i { transform: translateX(14px); }
+
+/* Segment, 2 to 4 options. <div class="ds-seg" role="group" style="--n:3"><i></i><button aria-pressed="true">..</button>..</div> */
+.ds-seg {
+  position: relative; flex: none; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  padding: 2px; border-radius: var(--ds-r-pill); background: var(--ds-bg-2); border: 1px solid var(--ds-line-3);
+}
+.ds-seg > i {
+  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n, 3)); border-radius: var(--ds-r-pill);
+  background: var(--ds-accent-sel); border: 1px solid var(--ds-accent-line); pointer-events: none;
+  transition: transform var(--ds-t-enter) var(--ds-ease);
+}
+.ds-seg button {
+  position: relative; min-width: 38px; height: 24px; padding: 0 10px; border: 0; border-radius: var(--ds-r-pill); background: transparent;
+  color: var(--ds-text-4); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: color var(--ds-t-hover);
+}
+.ds-seg button:is(:hover, [aria-pressed="true"], [aria-checked="true"]) { color: #fff; }
+.ds-seg:not(:has(> :is([aria-pressed="true"], [aria-checked="true"]))) > i { visibility: hidden; }
+.ds-seg:has(> :nth-child(3):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(100%); }
+.ds-seg:has(> :nth-child(4):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(200%); }
+.ds-seg:has(> :nth-child(5):is([aria-pressed="true"], [aria-checked="true"])) > i { transform: translateX(300%); }
+
+/* Slider with its value beside it. Built by DS.range, which also keeps --fill right. */
+.ds-range { -webkit-appearance: none; appearance: none; width: 130px; min-width: 0; height: 4px; margin: 0; padding: 0; border: 0; border-radius: 2px; background: linear-gradient(90deg, var(--ds-accent) var(--fill), var(--ds-line-3) var(--fill)); cursor: pointer; }
+.ds-range::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.ds-range::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+.ds-root .ds-range:focus-visible { outline-offset: 6px; }
+.ds-range-value { flex: none; width: 48px; color: var(--ds-text-0); font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Color choice. <button class="ds-swatch" aria-pressed="true" aria-label="Pink" style="--swatch: #ff24af"></button> */
+.ds-swatch { flex: none; width: 24px; height: 24px; padding: 0; border: 2px solid transparent; border-radius: 50%; background: var(--swatch); cursor: pointer; }
+.ds-swatch[aria-pressed="true"] { border-color: #fff; box-shadow: 0 0 0 2px var(--swatch); }
+/* Command palette: a list on the left, the selected row on the right. docs/palette-settings.html shows it in use. */
+.ds-backdrop {
+  position: fixed; inset: 0; z-index: var(--ds-z-top); display: flex; align-items: flex-start; justify-content: center;
+  padding: clamp(24px, calc(100vh - 802px), 16vh) 0 24px;  /* short windows move the panel up first, then shrink its body */
+  background: rgba(0, 0, 0, .5); backdrop-filter: blur(var(--ds-blur)); -webkit-backdrop-filter: blur(var(--ds-blur));
+  opacity: 0; visibility: hidden; transition: opacity var(--ds-t-enter) var(--ds-ease), visibility 0s linear var(--ds-t-enter);
+}
+.ds-backdrop.open { opacity: 1; visibility: visible; transition: opacity var(--ds-t-enter) var(--ds-ease), visibility 0s; }
+.ds-panel {
+  display: flex; flex-direction: column; width: min(1186px, 94vw); max-height: 100%; overflow: hidden;
+  background: var(--ds-glass-panel); border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-panel); box-shadow: var(--ds-shadow-panel);
+  color: var(--ds-text-1); transform: translateY(40px) scale(.95); transition: transform var(--ds-t-enter) var(--ds-ease);
+}
+.ds-backdrop.open .ds-panel { transform: none; }
+.ds-panel-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--ds-line-1); }
+.ds-panel-head > svg { flex: none; color: var(--ds-accent); }
+.ds-root .ds-panel-head input { flex: 1; min-width: 0; padding: 6px 0; border: 0; outline: 0; background: transparent; color: var(--ds-text-1); font-size: 17px; }
+.ds-panel-body { flex: 0 1 640px; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / 430px 1fr; }
+.ds-list { position: relative; overflow-y: auto; padding: 4px 0; border-right: 1px solid var(--ds-line-1); scrollbar-width: thin; }
+.ds-detail { min-width: 0; overflow-y: auto; padding: 20px 22px; }
+.ds-section {
+  display: flex; align-items: center; height: var(--ds-head-h); padding: 0 12px;
+  font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; color: var(--ds-text-4);
+}
+.ds-row { position: relative; display: flex; align-items: center; gap: 12px; height: var(--ds-row-h); padding: 0 12px; color: var(--ds-text-1); cursor: pointer; }
+.ds-row.sel { background: var(--ds-accent-sel); color: #fff; }
+.ds-row-ico {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--ds-r-sm); overflow: hidden;
+  background: #1d1d1d; border: 1px solid var(--ds-line-1); color: #aaa;
+}
+.ds-row-ico.thumb { width: 64px; border-radius: 5px; }
+.ds-row-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ds-row-title, .ds-row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ds-row-title { font-size: 14px; font-weight: 600; letter-spacing: -.01em; color: #f2f2f2; }
+.ds-row-sub { font-size: 12px; line-height: 1.25; color: #8a8a8a; }
+.ds-row.sel .ds-row-title { color: #fff; }
+.ds-row.sel .ds-row-sub { color: #c4c4c4; }
+/* One highlight that slides between rows. With it in the list, the rows paint no background of their own. */
+.ds-hl { position: absolute; inset: 0 0 auto; height: var(--ds-row-h); background: var(--ds-accent-sel); pointer-events: none; transition: transform var(--ds-t-hover) var(--ds-ease); }
+.ds-list:has(> .ds-hl) .ds-row.sel { background: none; }
+/* The control of a row: a switch, a slider, a segment, swatches or a chevron. */
+.ds-row-end { flex: none; display: flex; align-items: center; gap: 10px; color: var(--ds-text-4); }
+.ds-row .ds-seg button { min-width: 0; }
+.ds-row.armed .ds-row-title { color: var(--ds-error-text); }
+/* The name of the open page, at the end of the search field. */
+.ds-panel-chip { flex: none; padding: 6px 12px; border: 1px solid var(--ds-line-3); border-radius: var(--ds-r-pill); background: var(--ds-bg-3); color: var(--ds-text-1); font-size: 12px; font-weight: 500; line-height: 14px; }
+.ds-panel-chip[hidden] { display: none; }
+
+/* ---------- Right side ---------- */
+.ds-detail-title { color: #fff; font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; }
+.ds-detail p { max-width: 560px; margin: 6px 0 0; color: var(--ds-text-3); font-size: 13px; line-height: 1.55; }
+.ds-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+
+/* Live preview: a small copy of what the setting changes, drawn with gradients. Each script fills it. */
+.ds-preview { position: relative; margin-top: 20px; overflow: hidden; border: 1px solid var(--ds-line-1); border-radius: var(--ds-r-panel); background: var(--ds-bg-0); }
+.ds-preview.stage { aspect-ratio: 16 / 9; background: var(--ds-bg-media); }
+.ds-preview.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--pv-tile, 130px), 1fr)); gap: var(--pv-gap, 8px); padding: 16px; }
+.ds-preview-tile { overflow: hidden; border-radius: var(--ds-r-lg); background: var(--ds-veil-1); }
+.ds-preview-tile.on { box-shadow: 0 0 0 2px var(--ds-accent); }
+.ds-preview-tile > i { display: block; aspect-ratio: 1; }
+.ds-preview-tile > span { display: block; padding: 8px 10px; overflow: hidden; color: var(--ds-text-1); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* Font sample. The font is set on the sample as --sample. */
+.ds-preview.font { padding: 22px; }
+.ds-root .ds-preview.font * { font-family: var(--sample) !important; }
+.ds-preview.font > b { display: block; color: #fff; font-size: 34px; font-weight: 700; line-height: 1.2; }
+
+/* Info, built by DS.info. */
+.ds-info-icon { display: block; margin-bottom: 12px; color: #fff; }
+.ds-detail .ds-info-version { margin-bottom: 14px; color: var(--ds-text-2); font-size: 15px; font-weight: 500; }
+.ds-info-heading { margin: 22px 0 10px; color: var(--ds-text-3); font-size: 11px; font-weight: 600; letter-spacing: .7px; text-transform: uppercase; }
+.ds-info-keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; margin: 0; color: var(--ds-text-2); font-size: 12px; }
+.ds-info-keys dt { display: flex; gap: 4px; }
+.ds-info-keys dd { margin: 0; }
+
+/* ---------- Phones: .ds-mobile on the html element ---------- */
+.ds-mobile .ds-panel-foot { display: none; }
+.ds-mobile .ds-root .ds-panel-head input { font-size: 16px; }  /* below 16px the browser zooms in on focus */
+.ds-mobile .ds-backdrop { align-items: flex-end; padding: 0; background: rgba(0, 0, 0, .55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ds-mobile .ds-panel { width: 100%; max-width: 560px; height: min(88dvh, 820px); border-radius: var(--ds-r-sheet) var(--ds-r-sheet) 0 0; transform: translateY(40px); }
+.ds-mobile .ds-panel-body { display: block; flex: 1; }          /* one pane at a time: list, then detail with a Back button */
+.ds-mobile .ds-list { height: 100%; border-right: 0; }
+.ds-mobile .ds-detail { display: none; height: 100%; padding: 14px 16px; }
+.ds-mobile .ds-panel.drill .ds-list { display: none; }
+.ds-mobile .ds-panel.drill .ds-detail { display: block; }
+.ds-mobile .ds-row { gap: 10px; }
+.ds-mobile .ds-row .ds-range { width: 96px; }
 `;
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -266,7 +397,38 @@ function bindTips(attr) {
   // Not 'scroll': a page that scrolls by itself under a still pointer would swallow the tooltip.
   ['pointerdown', 'keydown', 'wheel'].forEach((t) => window.addEventListener(t, hideTip, { capture: true, passive: true }));
 }
-return { VERSION, CSS, el, footer, bindTips, hideTip };
+// A slider and its value: DS.range('Grid gap', { min: 4, max: 24, step: 2, unit: ' px' }, 8). Goes in a .ds-row-end.
+function range(label, { min, max, step = 1, unit = '' }, value) {
+  const input = el('input', 'ds-range'), both = document.createDocumentFragment();
+  input.type = 'range';
+  Object.assign(input, { min, max, step, tabIndex: -1 });
+  input.dataset.unit = unit;
+  input.setAttribute('aria-label', label);
+  both.append(input, el('span', 'ds-range-value'));
+  setRange(input, value);
+  return both;
+}
+
+// Moves a slider in place. Call it on every input event too: drawing the row again would end the drag.
+function setRange(input, value) {
+  input.value = value;
+  input.style.setProperty('--fill', ((input.value - input.min) / (input.max - input.min)) * 100 + '%');
+  if (input.nextElementSibling) input.nextElementSibling.textContent = input.value + input.dataset.unit;
+}
+// Fills the right side of the palette with the Info page of a script. `lines` are paragraphs, `shortcuts` is a list of [keys, label].
+function info(node, { icon, name, version, lines, shortcuts }) {
+  const list = el('dl', 'ds-info-keys');
+  shortcuts.forEach(([keys, label]) => {
+    const dt = el('dt');
+    keys.forEach((k) => dt.appendChild(el('kbd', 'ds-kbd', k)));
+    list.append(dt, el('dd', null, label));
+  });
+  const mark = el('span', 'ds-info-icon');
+  if (icon) mark.appendChild(icon);
+  node.replaceChildren(mark, el('div', 'ds-detail-title', name), el('p', 'ds-info-version', 'Version ' + version),
+    ...lines.map((line) => el('p', null, line)), el('div', 'ds-info-heading', 'Shortcuts'), list);
+}
+return { VERSION, CSS, el, footer, bindTips, hideTip, range, setRange, info };
 })();
   /* ==========================================================================
    * settings
@@ -288,8 +450,6 @@ return { VERSION, CSS, el, footer, bindTips, hideTip };
     debugBlurPx: 4,
     siteTheme: true,
     homeFeed: true,
-    // Developer mode values (Settings > Developer).
-    devMode: false,
     devOrbitDots: 5,
     devFocusPhotos: 8,
     devDust: 1,
@@ -302,14 +462,14 @@ return { VERSION, CSS, el, footer, bindTips, hideTip };
     devHoverDelay: 0,
     devToastMs: 3200,
     motionSpeed: 100, // percent: higher is faster
-    // Infinite scroll (Developer).
+    // Infinite scroll.
     infiniteSite: true,
     infinitePalette: true,
     infiniteViewer: true,
     showPaginator: false,
     infinitePreloadPx: 800,
     infiniteMaxPages: 20,
-    // Display name for favorites greeting (Developer).
+    // Display name for favorites greeting.
     displayName: '',
     // Shake-to-preview.
     shakePreview: true,
@@ -323,7 +483,6 @@ return { VERSION, CSS, el, footer, bindTips, hideTip };
     // Upload drawer (Shift+D) and the upload page restyle.
     drawerEnabled: true,
   };
-  const DEV_KEYS = ['fxShoot', 'fxSat', 'devOrbitDots', 'devFocusPhotos', 'devDust', 'devShootRate', 'devWobble', 'devNavIdle', 'devHistoryMax', 'devScanThreads', 'devHoverDelay', 'devToastMs', 'motionSpeed', 'infiniteSite', 'infinitePalette', 'infiniteViewer', 'showPaginator', 'infinitePreloadPx', 'infiniteMaxPages', 'displayName', 'shakePreview', 'shakeSensitivity', 'shakePopSound', 'devMiniSize', 'devSkyEvents'];
   const WOBBLE = { off: [0, 0], loose: [0.03, 0.93], default: [0.045, 0.9], tight: [0.08, 0.85] };
 
   const FONT_OPTIONS = [
@@ -426,13 +585,18 @@ return { VERSION, CSS, el, footer, bindTips, hideTip };
     settings[k] = GM_getValue(k, v);
   }
   // Mobile mode: these stay off in memory only, so the desktop choices in storage are untouched.
-  if (MOBILE) Object.assign(settings, { keyboardNav: false, shakePreview: false, drawerEnabled: false });
+  const mobileLimits = () => { if (MOBILE) Object.assign(settings, { keyboardNav: false, shakePreview: false, drawerEnabled: false }); };
+  mobileLimits();
 
-  function save(key, value) {
+  // Stores and applies a value. save() also draws the palette again, which would end the drag of a slider.
+  function store(key, value) {
     settings[key] = value;
     GM_setValue(key, value);
     cloudTouch();
     apply();
+  }
+  function save(key, value) {
+    store(key, value);
     if (PAL.open) renderPalette(true);
   }
 
@@ -1086,6 +1250,12 @@ return { VERSION, CSS, el, footer, bindTips, hideTip };
       compass: '<circle cx="12" cy="12" r="10"/><path d="m16 8-2 6-6 2 2-6z"/>',
       pin: '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.7l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
       refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+      palette: '<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+      type: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+      keyboard: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M8 12h.01"/><path d="M12 12h.01"/><path d="M16 12h.01"/><path d="M7 16h10"/>',
+      bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+      gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+      droplet: '<path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/>',
       comment: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
     };
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
@@ -1402,7 +1572,7 @@ html.rb-debug-blur .col.thumb img,
 html.rb-debug-blur span.thumb img,
 html.rb-debug-blur .rb-expanded,
 html.rb-debug-blur .rb-detail-thumb,
-html.rb-debug-blur .rb-pal-ico img,
+html.rb-debug-blur .ds-row-ico img,
 html.rb-debug-blur .imageContainer img,
 html.rb-debug-blur .imageContainer video,
 html.rb-debug-blur video {
@@ -1508,8 +1678,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-taste-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--rb-text-3); }
 
 /* info & backup */
-.rb-info-ico { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #fff; margin-bottom: 10px; }
-.rb-info-ver { margin-top: 4px; font: 500 15px/1.3 var(--rb-font); color: var(--rb-text-2); }
 .rb-info-text { margin-top: 14px; max-width: 560px; white-space: pre-line; font: 400 13px/1.6 var(--rb-font); color: var(--rb-text-3); }
 .rb-info-h { margin-top: 22px; }
 .rb-store-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--rb-text-1); }
@@ -1521,8 +1689,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-store-row .rb-btn:disabled { opacity: .4; cursor: default; }
 .rb-store-note { margin-top: 8px; font-size: 12px; color: var(--rb-text-3); }
 .rb-info-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.rb-info-keys { margin-top: 14px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--rb-text-2); }
-.rb-info-keys .k { display: flex; gap: 4px; }
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }
@@ -1567,7 +1733,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-back.on { opacity: 1; pointer-events: auto; }
 
 /* favorite constellation: fills the palette detail pane */
-.rb-pal-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
+.ds-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
 .rb-sky-wrap { position: absolute; inset: 0; background: #04050f; overflow: hidden; }
 .rb-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; animation: rb-sky-in .7s var(--rb-ease) both; }
 .rb-sky.rb-sky-still { animation: none; }
@@ -1617,45 +1783,11 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 
   /* palette CSS: PMVHaven layout (1186 px wide, 430 | 1fr, 640 px body) */
   const CSS_PAL = `
-#rb-pal-backdrop {
-  position: fixed; inset: 0; z-index: var(--rb-z-top);
-  background: rgba(0,0,0,.5);
-  backdrop-filter: blur(var(--rb-blur)); -webkit-backdrop-filter: blur(var(--rb-blur));
-  display: flex; align-items: flex-start; justify-content: center;
-  /* 805px = full palette (781px) + 24px bottom gap: short windows move it up first, then shrink its body. */
-  box-sizing: border-box; padding: clamp(24px, calc(100vh - 805px), 16vh) 0 24px;
-  visibility: hidden; opacity: 0;
-  transition: opacity .3s var(--rb-ease), visibility 0s linear .3s;
-}
-#rb-pal-backdrop.open { visibility: visible; opacity: 1; transition: opacity .3s var(--rb-ease), visibility 0s; }
-#rb-pal {
-  width: min(1186px, 94vw); max-height: 100%; box-sizing: border-box;
-  display: flex; flex-direction: column; overflow: hidden;
-  background: rgba(18,18,18,.97); border: 1px solid var(--rb-line-2);
-  border-radius: var(--rb-r-panel); box-shadow: var(--rb-shadow-panel);
-  transform: translateY(40px) scale(.95); transition: transform .3s var(--rb-ease);
-  color: var(--rb-text-1);
-}
-#rb-pal-backdrop.open #rb-pal { transform: none; }
-.rb-pal-head {
-  display: flex; align-items: center; gap: 10px;
-  padding: 12px 14px; border-bottom: 1px solid var(--rb-line-1);
-}
+/* Panel, rows, controls and previews are the ds-* parts of enhancer-ui. Only what is Realbooru's own is here. */
 /* !important: on the live site the icon came out white, not in the accent. */
-.rb-pal-mode, .rb-pal-mode svg { color: var(--rb-accent) !important; }
+.rb-pal-mode, .rb-pal-mode svg { color: var(--ds-accent) !important; }
 .rb-pal-mode { display: flex; flex: none; }
-#rb-pal-input {
-  flex: 1; min-width: 0; background: transparent; border: none;
-  color: #eee; font-size: 17px; padding: 6px 0; outline: none;
-}
-#rb-pal-input::placeholder { color: var(--rb-text-5); }
-.rb-pal-chip {
-  display: inline-flex; align-items: center; flex: none;
-  height: 28px; box-sizing: border-box; padding: 0 12px;
-  font-size: 12px; font-weight: 500; color: var(--rb-text-1); background: var(--rb-bg-3);
-  border: 1px solid var(--rb-line-3); border-radius: var(--rb-r-pill);
-}
-.rb-pal-chip[hidden] { display: none; }
+#rb-pal-input::placeholder { color: var(--ds-text-5); }
 .rb-pal-prefixes { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--rb-line-1); }
 .rb-pal-prefixes[hidden] { display: none; }
 .rb-pal-prefixes button {
@@ -1671,59 +1803,8 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
   border-color: color-mix(in srgb, var(--rb-accent) 60%, transparent); color: #fff;
   background: color-mix(in srgb, var(--rb-accent) 22%, transparent);
 }
-.rb-pal-body { flex: 0 1 640px; display: grid; grid-template: minmax(0, 1fr) / 430px 1fr; min-height: 0; }
-.rb-pal-list {
-  height: 100%; overflow-y: auto; border-right: 1px solid var(--rb-line-1);
-  padding: 4px 0; box-sizing: border-box; scrollbar-width: thin;
-}
-.rb-pal-detail { height: 100%; overflow-y: auto; padding: 20px 22px; box-sizing: border-box; min-width: 0; }
-.rb-pal-hdr {
-  height: 26px; display: flex; align-items: center; padding: 0 12px;
-  font-size: 11px; font-weight: 600; color: var(--rb-text-4);
-  text-transform: uppercase; letter-spacing: .7px;
-}
-.rb-pal-row {
-  height: 56px; display: flex; align-items: center; gap: 12px;
-  padding: 0 12px; cursor: pointer; color: var(--rb-text-1);
-}
-.rb-pal-row.sel { background: color-mix(in srgb, var(--rb-accent) 22%, transparent); color: var(--rb-text-0); }
-.rb-pal-ico {
-  width: 36px; height: 36px; flex: none; border-radius: 8px;
-  background: #1d1d1d; border: 1px solid #2e2e2e;
-  display: flex; align-items: center; justify-content: center; color: #aaa; overflow: hidden;
-}
-.rb-pal-ico.rb-pal-ico-thumb { width: 64px; height: 36px; border-radius: 5px; }
-.rb-pal-ico img { width: 100%; height: 100%; object-fit: cover; }
-.rb-pal-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.rb-pal-t {
-  font-size: 14px; font-weight: 600; color: #f2f2f2; letter-spacing: -0.01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.rb-pal-s {
-  font-size: 12px; color: #8a8a8a; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.rb-pal-row.sel .rb-pal-t { color: #fff; }
-.rb-pal-row.sel .rb-pal-s { color: #c4c4c4; }
+.ds-row-ico img { width: 100%; height: 100%; object-fit: cover; }
 .rb-pal-empty { padding: 16px 12px; font-size: 13px; color: #777; }
-.rb-pal-chevron { flex: none; color: var(--rb-text-4); display: flex; }
-.rb-pal-tog {
-  flex: none; position: relative; width: 46px; height: 26px; box-sizing: border-box; border-radius: 999px;
-  border: 1px solid var(--rb-line-3); background: var(--rb-bg-2);
-  transition: background calc(180ms * var(--rb-mo, 1)), border-color calc(180ms * var(--rb-mo, 1));
-}
-.rb-pal-tog i {
-  position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: var(--rb-text-4);
-  transition: transform calc(180ms * var(--rb-mo, 1)) var(--rb-ease), width calc(120ms * var(--rb-mo, 1)) var(--rb-ease), background calc(180ms * var(--rb-mo, 1));
-}
-.rb-pal-tog.on {
-  border-color: color-mix(in srgb, var(--rb-accent) 60%, transparent);
-  background: color-mix(in srgb, var(--rb-accent) 22%, transparent);
-}
-.rb-pal-tog.on i { transform: translateX(20px); background: var(--rb-accent); }
-.rb-pal-row:active .rb-pal-tog i { width: 24px; }
-.rb-pal-row:active .rb-pal-tog.on i { transform: translateX(14px); }
-html.rb-reduce-motion .rb-pal-tog, html.rb-reduce-motion .rb-pal-tog i { transition: none !important; }
 .rb-detail-thumb {
   width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #111;
   border-radius: 10px; margin-bottom: 14px; display: block;
@@ -1737,14 +1818,7 @@ html.rb-reduce-motion .rb-pal-tog, html.rb-reduce-motion .rb-pal-tog i { transit
 .rb-sync-form { max-width: 420px; margin: 10px 0 0; }
 .rb-store-note.rb-sync-bad { color: #fca5a5; }
 .rb-cf-err { font-size: 12px; color: #ff6b8a; min-height: 16px; }
-.rb-pal-detail-title { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: -0.02em; margin-bottom: 6px; line-height: 1.2; }
 .rb-pal-detail-sub { font-size: 13px; color: var(--rb-text-3); margin-bottom: 18px; line-height: 1.4; }
-.rb-pal-detail-section { margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.08); }
-.rb-pal-detail-section-title {
-  font-weight: 700; font-size: 11px; color: var(--rb-accent);
-  text-transform: uppercase; letter-spacing: .8px; margin-bottom: 10px;
-}
-.rb-pal-detail-body { font-size: 13px; color: var(--rb-text-2); line-height: 1.55; }
 .rb-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .rb-tag-link { text-decoration: none; cursor: pointer; transition: border-color .15s, color .15s; }
 .rb-tag-link:hover { color: var(--rb-accent); border-color: var(--rb-accent); }
@@ -1847,12 +1921,31 @@ body:has(.rb-info-open) .rb-toast { right: calc(var(--rb-card-w) + var(--rb-card
   background: var(--rb-accent); color: var(--rb-on-accent); font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .rb-btn-ghost { background: var(--rb-bg-2); color: #ccc; border: 1px solid var(--rb-line-3); }
-.rb-pal-actions { display: flex; gap: 10px; margin-top: 16px; }
-.rb-pal-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.rb-pal-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; box-sizing: border-box; }
-.rb-pal-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--rb-accent); }
-`;
 
+/* ---------- Settings previews ---------- */
+.ds-preview-tile > .rb-pv-heart { position: absolute; top: 8px; right: 8px; padding: 0; color: var(--ds-pink); }
+.rb-pv-heart svg { fill: currentColor; }
+.ds-preview-tile { position: relative; }
+.rb-pv-toast { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-radius: var(--ds-r-lg); background: rgba(131,24,67,.9); color: #fff; font-size: 13px; }
+.rb-pv-toast i { position: absolute; left: 14px; right: 14px; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .35; transform-origin: left; animation: rb-barout linear forwards; }
+.rb-pv-souls { position: absolute; inset: 38% 0 auto; padding: 14px 0; background: linear-gradient(90deg, transparent, rgba(0,0,0,.85) 25%, rgba(0,0,0,.85) 75%, transparent); color: #e8c069; font-family: 'EB Garamond', serif !important; font-size: 30px; letter-spacing: .12em; text-align: center; }
+.rb-pv-veil { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+.rb-pv-panel { position: absolute; inset: 22% 18%; border: 1px solid var(--ds-line-2); border-radius: var(--ds-r-panel); background: var(--ds-glass-panel); box-shadow: var(--ds-shadow-panel); }
+.rb-pv-move .ds-preview-tile { animation: rb-rowin calc(450ms * var(--ds-mo)) var(--ds-ease) backwards; animation-delay: calc(var(--i) * 60ms * var(--ds-mo)); }
+.rb-pv-mini { position: absolute; left: 50%; top: 50%; width: calc(34% * var(--k)); aspect-ratio: 4 / 5; max-height: none; border-radius: var(--ds-r-lg); transform: translate(-50%, -50%); box-shadow: var(--ds-shadow-panel); }
+.rb-pv-small { position: absolute; left: 6%; bottom: 8%; width: 12%; aspect-ratio: 4 / 5; border-radius: var(--ds-r-sm); }
+.rb-pv-speck { position: absolute; width: 2px; height: 2px; border-radius: 50%; background: #fff; }
+.rb-pv-star { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--ds-accent); }
+.rb-pv-star svg { fill: currentColor; display: block; }
+.rb-pv-orbit { position: absolute; left: 50%; top: 50%; border-radius: 50%; }
+.rb-pv-orbit.dot { width: 6px; height: 6px; margin: -3px; background: var(--ds-accent); }
+.rb-pv-orbit.photo { width: 30px; height: 30px; margin: -15px; }
+.rb-pv-page { display: grid; grid-template: auto 1fr / auto 1fr; }
+.rb-pv-page > .top { grid-column: 1 / -1; height: 34px; border-bottom: 1px solid var(--ds-line-1); background: var(--ds-bg-2); }
+.rb-pv-page > .side { width: 110px; border-right: 1px solid var(--ds-line-1); background: var(--ds-bg-1); }
+.rb-pv-page > .tiles { grid-column: 2; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 8px; padding: 12px; }
+.rb-pv-page > .tiles i { border-radius: var(--ds-r-sm); }
+`;
   /* ==========================================================================
    * site redesign. Everything sits under html.rb-site so the setting can switch it off.
    * Tag colors come from the site's own custom.css (tokens above).
@@ -2465,37 +2558,21 @@ html.rb-mobile .rb-logo svg { width: 104px; height: auto; }
 @media (max-width: 339px) { html.rb-mobile .rb-hdr a[aria-label="Favorites"] { display: none; } }
 
 /* Palette: bottom sheet with drill-in panes */
-html.rb-mobile #rb-pal-backdrop {
-  align-items: flex-end; justify-content: center; padding: 0;
-  background: rgba(0,0,0,.55); backdrop-filter: none; -webkit-backdrop-filter: none;
-}
-html.rb-mobile #rb-pal {
-  width: 100%; max-width: 560px; border-radius: 18px 18px 0 0;
-  height: min(88vh, 820px); height: min(88dvh, 820px);
-  transform: translateY(40px); transition: transform .32s var(--rb-ease);
-}
-html.rb-mobile #rb-pal-backdrop.open #rb-pal { transform: none; }
-html.rb-mobile .rb-pal-head { padding: 6px 6px 6px 14px; min-height: 56px; }
-html.rb-mobile #rb-pal-input { font-size: 16px; }
+html.rb-mobile .ds-panel-head { padding: 6px 6px 6px 14px; min-height: 56px; }
 html.rb-mobile .rb-pal-prefixes { overflow-x: auto; padding: 10px 12px; flex: none; }
 html.rb-mobile .rb-pal-prefixes button { min-height: 36px; flex: none; }
-html.rb-mobile .rb-pal-body { display: block; flex: 1; min-height: 0; height: auto; position: relative; }
-html.rb-mobile .rb-pal-list { height: 100%; max-height: none; border-right: 0; overflow-y: auto; }
-html.rb-mobile .rb-pal-detail { display: none; height: 100%; overflow-y: auto; padding: 14px 16px; }
-html.rb-mobile #rb-pal.rb-drill .rb-pal-list,
-html.rb-mobile #rb-pal.rb-drill .rb-pal-prefixes,
-html.rb-mobile #rb-pal.rb-drill .rb-pal-mode,
-html.rb-mobile #rb-pal.rb-drill #rb-pal-input { display: none; }
-html.rb-mobile #rb-pal.rb-drill .rb-pal-detail { display: block; }
-html.rb-mobile .ds-panel-foot { display: none; }
+html.rb-mobile #rb-pal.drill .rb-pal-prefixes,
+html.rb-mobile #rb-pal.drill .rb-pal-mode,
+html.rb-mobile #rb-pal.drill #rb-pal-input { display: none; }
 .rb-pal-back, .rb-pal-x {
   width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent;
   color: var(--rb-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
 }
 html.rb-mobile .rb-pal-x { display: inline-flex; }
-html.rb-mobile #rb-pal.rb-drill .rb-pal-back { display: inline-flex; }
-html.rb-mobile #rb-pal.rb-drill .rb-pal-head { justify-content: space-between; }
-html.rb-mobile .rb-pal-row:active { background: color-mix(in srgb, var(--rb-accent) 18%, transparent); }
+html.rb-mobile #rb-pal.drill .rb-pal-back { display: inline-flex; }
+html.rb-mobile #rb-pal.drill .ds-panel-head { justify-content: space-between; }
+html.rb-mobile .ds-row .ds-seg button { padding: 0 5px; }
+html.rb-mobile .ds-row:active { background: color-mix(in srgb, var(--rb-accent) 18%, transparent); }
 html.rb-mobile .rb-icon-btn,
 html.rb-mobile .rb-hbtn,
 html.rb-mobile .rb-sky-fbtn,
@@ -2677,28 +2754,6 @@ html.rb-mobile.rb-site.rb-pg-upload #imgpreview { max-height: 240px; width: auto
 .rb-tickdot { height: 6px; width: 6px; border-radius: 999px; background: rgba(255,255,255,.25); }
 .rb-tickdot.on { width: 22px; background: var(--rb-accent); }
 @media (max-width: 640px) { .rb-ticks { display: none; } }
-.rb-pal-seg {
-  position: relative; flex: none; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr;
-  padding: 2px; border-radius: 999px; background: var(--rb-bg-2); border: 1px solid var(--rb-line-3);
-}
-.rb-pal-seg i {
-  position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 4px) / var(--n, 3)); box-sizing: border-box;
-  border-radius: 999px; pointer-events: none;
-  background: color-mix(in srgb, var(--rb-accent) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--rb-accent) 60%, transparent);
-  transition: transform calc(300ms * var(--rb-mo, 1)) var(--rb-ease);
-}
-.rb-pal-seg-b {
-  position: relative; min-width: 38px; height: 24px; padding: 0 10px; border: 0; border-radius: 999px; background: transparent;
-  color: var(--rb-text-4); font: 600 12px/1 var(--rb-font); white-space: nowrap; cursor: pointer;
-  transition: color calc(180ms * var(--rb-mo, 1));
-}
-.rb-pal-seg-b.on { color: #fff; }
-html.rb-reduce-motion .rb-pal-seg i, html.rb-reduce-motion .rb-pal-seg-b { transition: none !important; }
-.rb-pal-list { position: relative; }
-.rb-pal-hl { position: absolute; top: 0; left: 0; border-radius: 0; background: color-mix(in srgb, var(--rb-accent) 22%, transparent); pointer-events: none; transition: transform calc(220ms * var(--rb-mo)) var(--rb-ease), height calc(220ms * var(--rb-mo)) var(--rb-ease); }
-.rb-pal-list.rb-hl-on .rb-pal-row { position: relative; }
-.rb-pal-list.rb-hl-on .rb-pal-row.sel { background: transparent; }
 .rb-taste-ins.rb-out { height: 0 !important; opacity: 0; padding-top: 0; padding-bottom: 0; margin-top: 0; margin-bottom: 0; overflow: hidden; border-width: 0; transition: all calc(300ms * var(--rb-mo)) var(--rb-ease); }
 html.rb-site .rb-fav-chips.rb-sl { position: relative; }
 html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip { position: relative; z-index: 1; transition: color calc(200ms * var(--rb-mo)); }
@@ -2741,8 +2796,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
 @M .rb-content-wrapper.rb-wait::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); border-top-color: var(--rb-accent); pointer-events: none; animation: rb-whirl .8s linear infinite, rb-fadein .25s ease .3s backwards; }
 @M .rb-counter-pos.rb-tick { animation: rb-tick calc(260ms * var(--rb-mo)) var(--rb-ease) backwards; }
 @M .rb-counter-hint kbd.rb-press { animation: rb-press 180ms ease; }
-@M .rb-pal-chip.rb-morph, @M .rb-pal-mode.rb-morph { animation: rb-morph calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
-@M .rb-pal-row.rb-stag { animation: rb-rowin calc(260ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 22ms * var(--rb-mo)); }
+@M .ds-panel-chip.rb-morph, @M .rb-pal-mode.rb-morph { animation: rb-morph calc(300ms * var(--rb-mo)) var(--rb-ease) backwards; }
+@M .ds-row.rb-stag { animation: rb-rowin calc(260ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 22ms * var(--rb-mo)); }
 @M .rb-fav-grid > span.thumb.rb-rise { animation: rb-tilein calc(500ms * var(--rb-mo)) var(--rb-ease) backwards; animation-delay: calc(var(--i, 0) * 30ms * var(--rb-mo)); }
 @M .rb-fav-grid > span.thumb { transition: opacity calc(300ms * var(--rb-mo)) var(--rb-ease), filter calc(300ms * var(--rb-mo)) var(--rb-ease), transform calc(300ms * var(--rb-mo)) var(--rb-ease), box-shadow calc(300ms * var(--rb-mo)) var(--rb-ease); }
 @M .rb-fav-grid > span.thumb:hover { transform: translateY(-4px); box-shadow: 0 14px 30px rgba(0,0,0,.45); }
@@ -2780,6 +2835,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     injectStyles();
     const root = document.documentElement;
     root.classList.toggle('rb-mobile', MOBILE);
+    root.classList.toggle('ds-mobile', MOBILE);
     if (MOBILE && document.head && !document.querySelector('meta[name="viewport"]')) {
       const m = document.createElement('meta'); // without it a phone lays the page out 980 px wide
       m.name = 'viewport';
@@ -4253,7 +4309,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         return true;
       },
     };
-    // Each event can be switched off in Developer mode; a disabled one never starts, however it is asked for.
+    // Each event can be switched off in Settings; a disabled one never starts, however it is asked for.
     const FX_KEY = { sat: 'fxSat' };
     Object.keys(spawn).forEach((k) => {
       const f = spawn[k];
@@ -5011,7 +5067,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const items = FAVS.items;
     const root = el('div', 'rb-taste');
     d.appendChild(root);
-    root.appendChild(el('div', 'rb-pal-detail-title', 'Taste'));
+    root.appendChild(el('div', 'ds-detail-title', 'Taste'));
     root.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
     if (!items.length) {
       root.appendChild(el('div', 'rb-pal-detail-sub', 'Sync your favorites to see your taste.'));
@@ -7879,7 +7935,10 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     chip: null,
     modeIco: null,
     prefixRow: null,
-    settingsView: null, // null | 'root' | 'accent' | 'font'
+    settingsView: null, // null | 'root' | 'font' | 'logo' | 'cfont'
+    trail: [], // the pages behind the open one, as [view, row id]
+    shown: {}, // the last drawn value of each switch and segment, by row id
+    armed: null, // id of a row that acts on its second press
   };
 
   function pageTags(filter) {
@@ -8024,13 +8083,28 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     return t ? t.slice(0, 120) : 'Post #' + rec.id;
   }
 
-  function topCommands(filter) {
-    const q = (filter || '').toLowerCase();
-    const list = [
+  const DATA_ROW = { kind: 'data', id: 'data', title: 'Sync & backup', sub: 'Your data and its size', words: 'cloud cloudflare storage cache export import restore', ico: 'refresh' };
+
+  function wipe(id, title, sub, keys, ask) {
+    return {
+      kind: 'cmd', id, title, sub, ico: 'trash', detail: ask,
+      run: () => {
+        if (!window.confirm(ask)) return;
+        keys.forEach((k) => dropPref(k));
+        FT = null;
+        TT = null;
+        starSetCache = null;
+        document.dispatchEvent(new CustomEvent('rb-stars'));
+      },
+    };
+  }
+
+  function commandRows() {
+    return [
       {
         kind: 'cmd',
         id: 'fav-only',
-        title: favOnly ? 'Show favorites only: On' : 'Show favorites only: Off',
+        title: 'Show favorites only',
         sub: 'Hide non-favorited posts on this page',
         ico: 'heart',
         toggle: favOnly,
@@ -8050,20 +8124,97 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         kind: 'cmd',
         id: 'settings',
         title: 'Settings',
-        sub: 'Accent, font, behavior',
+        sub: 'Appearance, feed, previews, Sky',
+        words: 'preferences options',
         ico: 'settings',
         chevron: true,
-        detail: 'Accent color, font, insult toasts, badges, keyboard navigation and motion.',
-        run: () => { PAL.settingsView = 'root'; PAL.mode = '>'; PAL.input.value = ''; renderPalette(false); },
+        detail: 'Every setting, by section. You can also type its name from here.',
+        run: () => { PAL.mode = '>'; PAL.input.value = ''; openSettingsView('root'); },
       },
       {
         kind: 'info',
         id: 'info',
-        title: 'Info & backup',
-        sub: 'Version, data and shortcuts',
+        title: 'Info',
+        sub: 'Version and shortcuts',
+        words: 'about help keys credits',
         ico: 'info',
-        detail: '',
       },
+      DATA_ROW,
+      {
+        kind: 'cmd',
+        id: 'sync-site-favs',
+        title: 'Sync site favorites',
+        sub: siteSyncedText(),
+        ico: 'heart',
+        detail: 'Reads every page of your Realbooru favorites into the local cache that drives badges and * mode. Changes made on the site appear after the next sync.',
+        run: () => { syncSiteFavorites(); },
+      },
+      {
+        kind: 'cmd',
+        id: 'clear-site-favs',
+        title: 'Clear favorite cache',
+        sub: 'Forgets the cache only',
+        ico: 'trash',
+        detail: 'Empties the local cache. Your Realbooru account is not changed; run Sync to rebuild the cache.',
+        run: () => { clearSiteFavs(); if (PAL.open) renderPalette(true); },
+      },
+      {
+        kind: 'cmd',
+        id: 'rescan',
+        title: 'Rescan page',
+        sub: 'Enhance thumbnails added by infinite scroll',
+        ico: 'search',
+        detail: 'Runs the enhancer over the current grid again.',
+        run: () => { scanThumbs(); showToast('Page rescanned.', 'neutral'); },
+      },
+      {
+        kind: 'cmd',
+        id: 'clear-history',
+        title: 'Clear search history',
+        sub: 'Remove recent palette searches',
+        ico: 'trash',
+        detail: 'Wipes locally stored recent searches used by the palette.',
+        run: () => { clearSearchHistory(); renderPalette(true); },
+      },
+      ...(cloudOn() ? [{
+        kind: 'cmd', id: 'sync-now', title: 'Sync now', sub: 'With your other browsers', words: 'cloud cloudflare', ico: 'shuffle',
+        detail: 'Sends and fetches changes through your sync worker now.',
+        run: () => { cloudSync(); },
+      }] : []),
+      wipe('clear-tags', 'Clear scanned tags', 'Full tags and tag types', ['rb_fav_tags', 'rb_tag_types'], 'Delete the scanned tags? Taste and orbits fall back to partial tags until you scan again.'),
+      wipe('clear-pos', 'Clear star positions', 'Sky layout goes back to automatic', ['rb_star_pos'], 'Delete dragged star positions? The sky lays itself out again.'),
+      wipe('clear-log', 'Clear favorite log', 'Active hours start over', ['rb_fav_log', 'rb_fav_at'], 'Delete the favorite log and dates used for Active hours and insights?'),
+      {
+        kind: 'cmd', id: 'sky-event', title: 'Play a sky event', sub: SKY_FX_LABELS.join(', '), ico: 'star',
+        detail: 'Plays it the next time the Sky is on screen.',
+        run: () => { SKY.queue = (SKY.queue || []).concat(SKY_FX); showToast('Queued for the Sky.', 'neutral'); },
+      },
+      {
+        kind: 'cmd', id: 'backup-settings', title: 'Back up settings', sub: 'A copy kept in this browser', ico: 'settings',
+        detail: 'Saves your settings, stars and pins. A new backup replaces the last one.',
+        run: () => backupSettings(),
+      },
+      {
+        kind: 'cmd', id: 'restore-settings', title: 'Restore settings', sub: 'From the last settings backup', ico: 'back',
+        detail: 'Puts the last settings backup back and reloads the page. Asks first.',
+        run: restoreSettings,
+      },
+      {
+        kind: 'cmd', id: 'export-data', title: 'Save data to a file', sub: 'Everything the script stores', words: 'export backup download', ico: 'image',
+        detail: 'Downloads one JSON file with your settings, stars and caches.',
+        run: exportData,
+      },
+      {
+        kind: 'cmd', id: 'import-data', title: 'Load data from a file', sub: 'Replaces what is stored now', words: 'import restore upload', ico: 'image',
+        detail: 'Loads a file made by “Save data to a file” and reloads the page. Asks first.',
+        run: importData,
+      },
+    ];
+  }
+
+  // Pages of the site. The bare ">" list leaves them out.
+  function linkRows() {
+    return [
       {
         kind: 'cmd',
         id: 'random',
@@ -8100,70 +8251,26 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         detail: 'Browse pools on Realbooru.',
         run: () => { location.href = '/index.php?page=pool&s=list'; },
       },
-      {
-        kind: 'cmd',
-        id: 'debug-blur',
-        title: 'Debug blur: ' + (settings.debugBlur ? 'On' : 'Off'),
-        sub: 'Blur all images and videos for screenshots',
-        ico: 'image',
-        toggle: !!settings.debugBlur,
-        detail: 'Blurs every image and video on the page, the viewer and the palette, so screenshots can be shared.',
-        run: () => save('debugBlur', !settings.debugBlur),
-      },
-      {
-        kind: 'cmd',
-        id: 'debug-px-top',
-        title: 'Debug blur strength: ' + settings.debugBlurPx + 'px',
-        sub: 'Cycles 0 → 2 → 4 → 8 → 16 → 24 px',
-        ico: 'settings',
-        detail: 'How strong the debug blur is. Lower is easier to see; 0 is no blur.',
-        run: () => {
-          const cycle = [0, 2, 4, 8, 16, 24];
-          const i = cycle.indexOf(Number(settings.debugBlurPx));
-          save('debugBlurPx', cycle[(i + 1) % cycle.length]);
-        },
-      },
-      {
-        kind: 'cmd',
-        id: 'sync-site-favs',
-        title: 'Sync site favorites',
-        sub: siteSyncedText(),
-        ico: 'heart',
-        detail: 'Reads every page of your Realbooru favorites into the local cache that drives badges and * mode. Changes made on the site appear after the next sync.',
-        run: () => { syncSiteFavorites(); },
-      },
-      {
-        kind: 'cmd',
-        id: 'clear-site-favs',
-        title: 'Clear favorite cache',
-        sub: 'Forgets the cache only',
-        ico: 'trash',
-        detail: 'Empties the local cache. Your Realbooru account is not changed; run Sync to rebuild the cache.',
-        run: () => { clearSiteFavs(); if (PAL.open) renderPalette(true); },
-      },
-      {
-        kind: 'cmd',
-        id: 'rescan',
-        title: 'Rescan page',
-        sub: 'Enhance thumbnails added by infinite scroll',
-        ico: 'search',
-        detail: 'Runs the enhancer over the current grid again.',
-        run: () => { scanThumbs(); showToast('Page rescanned.', 'neutral'); },
-      },
-      {
-        kind: 'cmd',
-        id: 'clear-history',
-        title: 'Clear search history',
-        sub: 'Remove recent palette searches',
-        ico: 'trash',
-        detail: 'Wipes locally stored recent searches used by the palette.',
-        run: () => { clearSearchHistory(); renderPalette(false); },
-      },
     ];
-    if (!q) return list;
-    return list.filter((c) => (c.title + ' ' + c.sub).toLowerCase().includes(q));
   }
 
+  // Every command and every setting that holds all the words, each once. The site's pages join a search made in ">".
+  // A search for posts matches only from the start of a word, so a tag does not drag in half the settings.
+  function commandModeRows(text) {
+    const inMode = PAL.mode === '>';
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const settingRows = settingsGroups();
+    const taken = settingRows.flatMap((g) => g[1].map((r) => r.id));
+    const groups = [['Commands', commandRows().filter((r) => !taken.includes(r.id))], ...settingRows];
+    if (inMode && words.length) groups.push(['Go to', linkRows()]);
+    return groups.flatMap(([name, rows]) => {
+      const hits = rows.filter((r) => {
+        const hay = ' ' + [name, r.title, r.sub, r.words, ...(r.seg ? r.seg.labels : []), ...(r.swatches || []).map((c) => c[1])].join(' ').toLowerCase();
+        return words.every((w) => hay.includes(inMode ? w : ' ' + w));
+      });
+      return hits.length ? [{ kind: 'hdr', title: name }, ...hits] : [];
+    });
+  }
   /* ---------- Info, backup, developer ---------- */
   const BACKUP_APP = 'realbooru-enhancer';
   const INFO_TEXT = "An opinionated and, arguably, rather bloated userscript to enhance Realbooru's gooning experience.\n\nProudly vibecoded by crackfrog, Grok and Claude.";
@@ -8653,30 +8760,25 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   }
 
   function renderInfoPane(d) {
-    const ico = el('div', 'rb-info-ico');
-    ico.appendChild(iconNode('info', 30));
-    d.append(ico, el('div', 'rb-pal-detail-title', 'Info & backup'), el('div', 'rb-info-ver', 'Realbooru Enhancer v' + VERSION), el('div', 'rb-info-text', INFO_TEXT));
+    DS.info(d, { icon: iconNode('info', 30), name: 'Realbooru Enhancer', version: VERSION, lines: INFO_TEXT.split('\n\n'), shortcuts: SHORTCUTS });
+  }
+
+  function renderDataPane(d) {
+    d.appendChild(el('div', 'ds-detail-title', 'Sync & backup'));
     const cloud = el('div', 'rb-sync');
     d.appendChild(cloud);
     renderCloud(cloud);
-    d.appendChild(el('div', 'rb-taste-h rb-info-h', 'Backup & shortcuts'));
+    d.appendChild(el('div', 'rb-taste-h rb-info-h', 'Backup'));
     const row = el('div', 'rb-info-btns');
-    const keys = el('div', 'rb-info-keys');
-    keys.hidden = true;
-    SHORTCUTS.forEach(([ks, label]) => {
-      const k = el('span', 'k');
-      ks.forEach((x) => k.appendChild(el('kbd', 'ds-kbd', x)));
-      keys.append(k, el('span', null, label));
-    });
-    [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData], ['Keyboard shortcuts', () => { keys.hidden = !keys.hidden; }]].forEach(([label, fn]) => {
+    [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData]].forEach(([label, fn]) => {
       const b = el('button', 'rb-btn rb-btn-ghost', label);
       b.type = 'button';
       b.addEventListener('click', () => { fn(); setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0); });
       row.appendChild(b);
     });
-    const refreshInfo = () => { d.replaceChildren(); renderInfoPane(d); };
+    const refreshInfo = () => { d.replaceChildren(); renderDataPane(d); };
     const bk = settingsBackup();
-    d.append(row, el('div', 'rb-info-text rb-store-note', bk ? 'Settings backup: ' + new Date(bk.at).toLocaleString() : 'No settings backup yet.'), keys);
+    d.append(row, el('div', 'rb-info-text rb-store-note', bk ? 'Settings backup: ' + new Date(bk.at).toLocaleString() : 'No settings backup yet.'));
 
     d.appendChild(el('div', 'rb-taste-h rb-info-h', 'Storage'));
     const sizes = CACHES.map(([name, ks]) => [name, ks, cacheBytes(ks)]);
@@ -8709,116 +8811,28 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     d.appendChild(el('div', 'rb-info-btns')).appendChild(clr);
   }
 
-  function storageSizes() {
-    return GM_listValues().map((k) => [k, String(jstr(GM_getValue(k))).length]).sort((a, b) => b[1] - a[1]);
-  }
   const kb = (n) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB');
 
-  function devRows(back) {
-    const param = (id, title, key, values, fmt, detail) => {
-      const run = () => save(key, values[(values.indexOf(settings[key]) + 1) % values.length]);
-      // Up to four choices read better as a sliding segment; longer lists still cycle on Enter.
-      if (values.length > 4) {
-        return { kind: 'cmd', id, title: title + ': ' + fmt(settings[key]), sub: values.map(fmt).join(' → '), ico: 'settings', detail, run };
-      }
-      return {
-        kind: 'cmd', id, title, sub: String(detail).split('.')[0], ico: 'settings', detail, run,
-        seg: { labels: values.map(fmt), index: Math.max(0, values.indexOf(settings[key])), pick: (i) => save(key, values[i]) },
-      };
-    };
-    const wipe = (id, title, sub, keys, ask) => ({
-      kind: 'cmd', id, title, sub, ico: 'trash', detail: ask,
-      run: () => {
-        if (!window.confirm(ask)) return;
-        keys.forEach((k) => dropPref(k));
-        FT = null;
-        TT = null;
-        starSetCache = null;
-        document.dispatchEvent(new CustomEvent('rb-stars'));
-        renderPalette(true);
-      },
-    });
-    const flag = (id, title, key, detail) => ({
-      kind: 'cmd', id, title: title + ': ' + (settings[key] ? 'On' : 'Off'), sub: detail.split('.')[0], ico: 'settings', toggle: !!settings[key], detail,
-      run: () => save(key, !settings[key]),
-    });
-    const sizes = storageSizes();
-    const total = sizes.reduce((a, [, n]) => a + n, 0);
-    const cap = (v) => v.charAt(0).toUpperCase() + v.slice(1);
-    return [
-      back('root'),
-      param('dev-dots', 'Hover dots', 'devOrbitDots', [1, 3, 5, 8], String, 'Dots circling a star you hover in the Favorite Constellation.'),
-      param('dev-photos', 'Focus photos', 'devFocusPhotos', [4, 8, 12, 16], String, 'Most favorites that orbit a star once you click its name.'),
-      param('dev-dust', 'Sky dust', 'devDust', [0.25, 0.5, 1, 1.5, 2], (v) => v + '×', 'How many background specks the sky draws. Lower is lighter on slow machines.'),
-      param('dev-shoot', 'Shooting stars', 'devShootRate', [0, 0.5, 1, 2], (v) => (v ? v + '×' : 'Off'), 'How often shooting stars cross the sky.'),
-      param('dev-wobble', 'Star wobble', 'devWobble', ['off', 'loose', 'default', 'tight'], cap, 'How springy stars are when you drag them.'),
-      param('dev-nav', 'Nav bar fade', 'devNavIdle', [0, 1500, 2600, 5000], (v) => (v ? v / 1000 + ' s' : 'Never'), 'Idle time before the viewer nav bar hides.'),
-      param('dev-fx', 'Sky events', 'devSkyEvents', ['off', 'rare', 'often'], (v) => ({ off: 'Off', rare: 'Rare', often: 'Often' })[v], 'The satellite. Counted in time spent in the Sky; it follows the day and night.'),
-      flag('fx-shoot', 'Sky: Shooting stars', 'fxShoot', 'Shooting stars cross the sky. Their rate is set above.'),
-      flag('fx-sat', 'Sky: Satellite', 'fxSat', 'A slow dot crosses the sky. Click it to hear it.'),
-      {
-        kind: 'cmd', id: 'dev-fxnow', title: 'Play a sky event: ' + SKY_FX_LABELS[(SKY.fxIdx || 0) % SKY_FX.length], sub: 'Queued for your next look at the Sky',
-        ico: 'settings', detail: 'Plays the named event the next time the Sky is on screen. Each press moves on to the next one.',
-        run: () => {
-          (SKY.queue || (SKY.queue = [])).push(SKY_FX[(SKY.fxIdx || 0) % SKY_FX.length]);
-          SKY.fxIdx = ((SKY.fxIdx || 0) + 1) % SKY_FX.length;
-          showToast('Queued for the Sky', 'neutral');
-          renderPalette(true);
-        },
-      },
-      param('dev-mini', 'Mini preview size', 'devMiniSize', [60, 80, 100, 125, 150, 180], (v) => v + '%', 'Size of the shake preview, as a percentage of the default.'),
-      param('dev-hover', 'Hover preview delay', 'devHoverDelay', [0, 150, 300, 500, 800], (v) => (v ? v + ' ms' : 'None'), 'Wait before a thumbnail starts playing on hover.'),
-      param('dev-motion', 'Motion speed', 'motionSpeed', [50, 75, 100, 150, 200], (v) => v + '%', 'Speed of every microinteraction: hearts, toasts, viewer slides, palette and page entrances. Reduce Motion still turns them off.'),
-      param('dev-toast', 'Toast duration', 'devToastMs', [1500, 3200, 5000, 8000], (v) => v / 1000 + ' s', 'How long toasts stay up. The heartbeat follows it.'),
-      flag('dev-debug', 'Debug blur', 'debugBlur', 'Every image and video is blurred, for screenshots you can share.'),
-      param('dev-debug-px', 'Debug blur strength', 'debugBlurPx', [0, 2, 4, 8, 16, 24], (v) => v + ' px', 'How strong the debug blur is. 0 is no blur.'),
-      param('dev-bblur', 'Backdrop blur', 'searchBgBlur', [0, 8, 12, 20], (v) => v + ' px', 'Blur behind the palette and viewer.'),
-      param('dev-hist', 'Search history', 'devHistoryMax', [10, 20, 50, 100], String, 'How many recent searches are kept.'),
-      param('dev-scan', 'Scan threads', 'devScanThreads', [1, 3, 6], String, 'Posts read at once during a tag scan. Fewer is gentler on the site.'),
-      flag('inf-site', 'Infinite scroll: Site', 'infiniteSite', 'Auto-load the next page of the grid when you approach the bottom.'),
-      flag('inf-pal', 'Infinite scroll: Palette', 'infinitePalette', 'Auto-load more results when you scroll the palette search list.'),
-      flag('inf-view', 'Infinite scroll: Viewer', 'infiniteViewer', 'Load the next page when you arrow past the last post in the viewer.'),
-      flag('inf-pag', 'Show paginator', 'showPaginator', 'Keep the site #paginator visible. Off hides it when the site theme is on.'),
-      param('inf-preload', 'Preload distance', 'infinitePreloadPx', [400, 800, 1200, 2000], (v) => v + ' px', 'How early the next grid page starts loading before you reach the bottom.'),
-      param('inf-max', 'Max auto pages', 'infiniteMaxPages', [5, 10, 20, 50, 0], (v) => (v ? String(v) : 'Unlimited'), 'Hard stop on how many extra pages infinite scroll will fetch. 0 = no limit.'),
-      {
-        kind: 'cmd', id: 'dev-name', title: 'Display name: ' + (settings.displayName || '(gooner)'),
-        sub: 'Favorites page greeting', ico: 'user',
-        detail: 'Name used in “Hello, …” on your favorites page. Empty falls back to “gooner”.',
-        run: () => {
-          const v = window.prompt('Display name for the favorites greeting', settings.displayName || '');
-          if (v == null) return;
-          save('displayName', String(v).trim().slice(0, 40));
-        },
-      },
-      flag('shake-on', 'Shake to preview', 'shakePreview', 'Wiggle the cursor on a thumb to expand a high-quality mini preview.'),
-      param('shake-sens', 'Shake sensitivity', 'shakeSensitivity', ['low', 'normal', 'high'], (v) => v.charAt(0).toUpperCase() + v.slice(1), 'How much wiggle is needed to open the mini preview.'),
-      flag('shake-pop', 'Shake pop sound', 'shakePopSound', 'Soft pop when the mini preview opens and closes.'),
-      {
-        kind: 'cmd', id: 'dev-storage', title: 'Storage: ' + kb(total), sub: sizes.length + ' items', ico: 'terminal',
-        detail: 'Largest: ' + sizes.slice(0, 5).map(([k, n]) => k + ' ' + kb(n)).join(' · ') + '.',
-        run: () => {},
-      },
-      wipe('dev-clear-tags', 'Clear scanned tags', 'Full tags and tag types', ['rb_fav_tags', 'rb_tag_types'], 'Delete the scanned tags? Taste and orbits fall back to partial tags until you scan again.'),
-      wipe('dev-clear-pos', 'Clear star positions', 'Sky layout goes back to automatic', ['rb_star_pos'], 'Delete dragged star positions? The sky lays itself out again.'),
-      wipe('dev-clear-log', 'Clear favorite log', 'Active hours start over', ['rb_fav_log', 'rb_fav_at'], 'Delete the favorite log and dates used for Active hours and insights?'),
-      {
-        kind: 'cmd', id: 'dev-reset', title: 'Reset developer values', sub: 'Back to defaults', ico: 'back',
-        detail: 'Puts every value on this page back to its default.',
-        run: () => { DEV_KEYS.forEach((k) => { settings[k] = defaults[k]; GM_setValue(k, defaults[k]); }); apply(); renderPalette(true); },
-      },
-    ];
+  const VIEW_NAMES = { root: 'Settings', font: 'Font', logo: 'Logo font', cfont: 'Custom font' };
+
+  // Opens a settings page. It remembers the row it was opened from, so leaving returns there.
+  function openSettingsView(view) {
+    const row = PAL.rows[PAL.index];
+    PAL.trail.push([PAL.settingsView, row && row.id]);
+    PAL.settingsView = view;
+    PAL.index = 1; // past Back, or on the font form
+    PAL.list.scrollTop = 0;
+    renderPalette(true);
+    if (view === 'cfont' && MOBILE) palDrill(PAL.rows[1]);
   }
 
-  function setSettingsView(view) {
+  // One step back.
+  function leaveSettingsView() {
+    if (PAL.settingsView === 'cfont') palUndrill();
+    const [view, id] = PAL.trail.pop() || [null, ''];
     PAL.settingsView = view;
-    renderPalette(false);
-    if (view !== 'cfont') return;
-    const idx = PAL.rows.findIndex((r) => r.kind === 'form');
-    if (idx < 0) return;
-    PAL.index = idx;
     renderPalette(true);
-    if (MOBILE) palDrill(PAL.rows[idx]);
+    selectRow(Math.max(0, PAL.rows.findIndex((r) => r.id === id)), true);
   }
 
   function removeCustomFont(name) {
@@ -8836,16 +8850,16 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       const v = 'custom:' + f.name;
       return {
         kind: 'cmd', id: target + '-cf-' + f.name, title: f.name,
-        sub: cur === v ? 'Custom · current' : 'Custom',
+        sub: cur === v ? 'Custom, in use' : 'Custom',
         fam: "'" + f.name + "', system-ui, sans-serif", famW: target === 'logo' ? 800 : 0,
-        ico: 'check', detail: 'Use ' + f.name + ' for ' + (target === 'logo' ? 'the header wordmark' : 'the site UI') + '.',
+        ico: cur === v ? 'check' : 'type', detail: 'Use ' + f.name + ' for ' + (target === 'logo' ? 'the header wordmark' : 'the site UI') + '.',
         run: () => save(target === 'logo' ? 'logoFont' : 'fontFamily', v),
       };
     });
     rows.push({
       kind: 'cmd', id: 'cf-add-' + target, title: 'Add custom font', sub: 'Name and stylesheet URL', ico: 'plus', chevron: true,
       detail: 'Add a font by name and stylesheet URL. It is applied as soon as it is added.',
-      run: () => { PAL.cfTarget = target; setSettingsView('cfont'); },
+      run: () => { PAL.cfTarget = target; openSettingsView('cfont'); },
     });
     CUSTOM_FONTS.forEach((f) => rows.push({
       kind: 'cmd', id: 'cf-del-' + f.name, title: 'Remove ' + f.name, sub: 'Custom font', ico: 'trash',
@@ -8855,148 +8869,27 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     return rows;
   }
 
+  // The rows of the open settings page.
   function settingsRows() {
-    const back = (target) => ({
-      kind: 'cmd', id: 'back', title: 'Back', sub: target === 'root' ? 'Settings' : 'Commands', ico: 'back',
-      detail: 'Return to ' + (target === 'root' ? 'settings' : 'commands') + '.',
-      run: () => { PAL.settingsView = target === 'root' ? 'root' : null; renderPalette(false); },
-    });
+    const view = PAL.settingsView, last = PAL.trail[PAL.trail.length - 1];
+    const back = { kind: 'cmd', id: 'back', title: 'Back', sub: VIEW_NAMES[last && last[0]] || 'Commands', ico: 'back', run: leaveSettingsView };
+    if (view === 'root') return [back, ...settingsGroups().flatMap(([name, rows]) => [{ kind: 'hdr', title: name }, ...rows])];
+    if (view === 'cfont') return [back, { kind: 'form', id: 'cf-form', title: 'New font', sub: 'Name and URL', ico: 'plus', target: PAL.cfTarget === 'logo' ? 'logo' : 'font' }];
 
-    if (PAL.settingsView === 'accent') {
-      return [
-        back('root'),
-        ...ACCENT_PRESETS.map(([hex, label]) => ({
-          kind: 'cmd',
-          id: 'accent-' + hex,
-          title: label,
-          sub: hex + (settings.accentColor.toLowerCase() === hex.toLowerCase() ? ' · current' : ''),
-          ico: 'check',
-          detail: 'Set accent color to ' + label + ' (' + hex + '). Used for the search button, focus, selection and highlights.',
-          run: () => save('accentColor', hex),
-        })),
-      ];
-    }
-    if (PAL.settingsView === 'cfont') {
-      const target = PAL.cfTarget === 'logo' ? 'logo' : 'font';
-      return [
-        {
-          kind: 'cmd', id: 'back-cf', title: 'Back', sub: target === 'logo' ? 'Logo font' : 'Font', ico: 'back',
-          detail: 'Return without adding a font.',
-          run: () => { palUndrill(); PAL.settingsView = target; renderPalette(false); },
-        },
-        { kind: 'form', id: 'cf-form', title: 'New font', sub: 'Name and URL', ico: 'plus', target, detail: '' },
-      ];
-    }
-
-    if (PAL.settingsView === 'font') {
-      loadWebFonts(true);
-      loadCustomFonts();
-      return [
-        back('root'),
-        ...FONT_OPTIONS.map(([value, label]) => ({
-          kind: 'cmd',
-          id: 'font-' + value,
-          title: label,
-          sub: value + (settings.fontFamily === value ? ' · current' : ''),
-          fam: fontStackFor(value),
-          ico: 'check',
-          detail: 'Force the site UI font to ' + label + '.',
-          run: () => save('fontFamily', value),
-        })),
-        ...customFontRows('font'),
-      ];
-    }
-
-    if (PAL.settingsView === 'dev') return devRows(back);
-
-    if (PAL.settingsView === 'logo') {
-      loadWebFonts(true);
-      loadCustomFonts();
-      return [
-        back('root'),
-        ...Object.entries(LOGO_FONTS).map(([value, [label]]) => ({
-          kind: 'cmd',
-          id: 'logo-' + value,
-          title: label,
-          fam: LOGO_FONTS[value][1], famW: LOGO_FONTS[value][2],
-          sub: settings.logoFont === value ? 'current' : '',
-          ico: 'check',
-          detail: 'Set the Realbooru wordmark in the header to ' + label + '.',
-          run: () => save('logoFont', value),
-        })),
-        ...customFontRows('logo'),
-      ];
-    }
-
-    const toggle = (id, title, on, detailOn, detailOff, key) => ({
-      kind: 'cmd', id, title: title + ': ' + (on ? 'On' : 'Off'), sub: detailOn.split('.')[0],
-      ico: 'settings', toggle: on, detail: on ? detailOn : detailOff,
-      run: () => save(key, !settings[key]),
-    });
-
+    loadWebFonts(true);
+    loadCustomFonts();
+    const logo = view === 'logo', key = logo ? 'logoFont' : 'fontFamily';
+    const fonts = logo ? Object.entries(LOGO_FONTS).map(([value, f]) => [value, ...f]) : FONT_OPTIONS.map(([value, label]) => [value, label, fontStackFor(value), 0]);
     return [
-      back('commands'),
-      {
-        kind: 'cmd', id: 'set-accent', title: 'Accent color',
-        sub: settings.accentColor, ico: 'settings', chevron: true,
-        detail: 'Pick the single accent used across the enhancer and site chrome.',
-        run: () => setSettingsView('accent'),
-      },
-      {
-        kind: 'cmd', id: 'set-logo', title: 'Logo font',
-        sub: logoStyle(settings.logoFont)[0], ico: 'settings', chevron: true,
-        detail: 'Typeface for the Realbooru wordmark in the header.',
-        run: () => setSettingsView('logo'),
-      },
-      {
-        kind: 'cmd', id: 'set-font', title: 'Font',
-        sub: customName(settings.fontFamily) || settings.fontFamily, ico: 'settings', chevron: true,
-        detail: 'Font forced on Realbooru UI (overrides the site font).',
-        run: () => setSettingsView('font'),
-      },
-      toggle('toggle-insults', 'Insult toasts', settings.showInsults,
-        'Pink toasts with a random line when you open or favorite a post.',
-        'Insult toasts are off.', 'showInsults'),
-      toggle('toggle-heartbeat', 'Heartbeat sound', settings.heartbeatSound,
-        'A lub-dub heartbeat plays while an insult toast is up, like the favorite cue in PMVHaven Enhancer.',
-        'Heartbeat sound is off. Dark Souls insults are silent too.', 'heartbeatSound'),
-      toggle('toggle-souls', 'Dark Souls insults', settings.soulsInsults,
-        'A BONFIRE LIT style banner replaces the insult toast. A sword being drawn replaces the heartbeat.',
-        'Insults use the pink toast and the heartbeat.', 'soulsInsults'),
-      toggle('toggle-badges', 'Favorite badges', settings.showBadges,
-        'A heart appears on favorited thumbnails.',
-        'Badges are hidden.', 'showBadges'),
-      ...(MOBILE ? [] : [toggle('toggle-keys', 'Keyboard navigation', settings.keyboardNav,
-        'Arrow keys move a cursor over the grid.',
-        'Grid keys are off.', 'keyboardNav')]),
-      toggle('toggle-motion', 'Reduce motion', settings.reduceMotion,
-        'Animations in the palette and viewer are turned off.',
-        'Animations are on.', 'reduceMotion'),
-      toggle('toggle-panic', 'Panic key', settings.panicKey,
-        'The backtick or P swaps the page for a plain article. Press it again to return.',
-        'The backtick does nothing.', 'panicKey'),
-      toggle('toggle-sounds', 'Sound effects', settings.sounds,
-        'Soft tones for the viewer, favorites, stars and constellations.',
-        'No interface sounds.', 'sounds'),
-      ...(MOBILE ? [] : [toggle('toggle-drawer', 'Drawer', settings.drawerEnabled,
-        'Shift+D opens tag sets, a media list and upload autofill. Upload pages are restyled.',
-        'No drawer, and upload pages keep their own style.', 'drawerEnabled')]),
-      toggle('toggle-site', 'Site redesign', settings.siteTheme,
-        'Reload to apply.', 'Reload to apply.', 'siteTheme'),
-      toggle('toggle-feed', 'Personal feed', settings.homeFeed,
-        'The home page shows posts picked from your stars and favorites. Reload to apply.',
-        'The home page is the site\'s own. Reload to apply.', 'homeFeed'),
-      {
-        kind: 'info', id: 'set-info', title: 'Info & backup', sub: 'Version, data and shortcuts', ico: 'info', detail: '',
-      },
-      toggle('toggle-dev', 'Developer mode', settings.devMode,
-        'Adds a Developer page with numbers you can tune.',
-        'Developer mode is off.', 'devMode'),
-      ...(settings.devMode ? [{
-        kind: 'cmd', id: 'set-dev', title: 'Developer', sub: 'Sky, scan and storage values', ico: 'terminal', chevron: true,
-        detail: 'Tune counts and timings, see storage use, and clear stored data.',
-        run: () => setSettingsView('dev'),
-      }] : []),
+      back,
+      { kind: 'hdr', title: 'Fonts' },
+      ...fonts.map(([value, label, fam, famW]) => ({
+        kind: 'cmd', id: view + '-' + value, title: label, sub: settings[key] === value ? 'In use' : '', fam, famW,
+        ico: settings[key] === value ? 'check' : 'type', detail: logo ? 'The typeface of the name in the header.' : 'The typeface of the whole site.',
+        run: () => save(key, value),
+      })),
+      { kind: 'hdr', title: 'Custom' },
+      ...customFontRows(view),
     ];
   }
 
@@ -9004,7 +8897,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const { prefix, text } = parseQuery();
 
     if (PAL.settingsView) return settingsRows();
-    if (prefix === '>') return topCommands(text);
+    if (prefix === '>') return commandModeRows(text);
 
     if (prefix === '*') {
       const favs = favoriteRows(text);
@@ -9035,6 +8928,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
           detail: 'Replaces the tag you are typing with “' + s + '”.',
         }));
       }
+      commandModeRows(text).forEach((r) => rows.push(r));
       if (remote) {
         rows.push({ kind: 'hdr', title: 'Results' });
         if (remote.results === null && !remote.resultsError) {
@@ -9087,7 +8981,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       rows.push({ kind: 'empty', title: 'Type a tag to search. The site API is offline, so results open on Realbooru.' });
     }
     rows.push({ kind: 'hdr', title: 'Commands' });
-    topCommands('').slice(0, 5).forEach((c) => rows.push(c));
+    commandRows().slice(0, 5).forEach((c) => rows.push(c));
+    rows.push({ kind: 'hdr', title: 'Go to' });
+    linkRows().forEach((c) => rows.push(c));
     return rows;
   }
 
@@ -9103,6 +8999,235 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   }
 
   /* ==========================================================================
+   * command palette: the Settings page
+   * Follows "Palette settings" in the enhancer-ui repo (docs/Design-System.md).
+   * ======================================================================== */
+
+  // ---------- Previews: small copies of what a setting changes, drawn with gradients ----------
+  const PV_COLORS = [['#f97316', '#7c2d12'], ['#38bdf8', '#1e3a8a'], ['#a78bfa', '#312e81'], ['#34d399', '#064e3b'], ['#f472b6', '#831843'], ['#facc15', '#713f12']];
+  function pvPaint(node, i) {
+    node.style.background = 'linear-gradient(135deg, ' + PV_COLORS[i % PV_COLORS.length].join(', ') + ')';
+    return node;
+  }
+  function pvTiles(count, blur) {
+    const box = el('div', 'ds-preview tiles');
+    mapN(count, (i) => {
+      const tile = box.appendChild(el('div', 'ds-preview-tile' + (i === 1 ? ' on' : '')));
+      tile.style.setProperty('--i', i);
+      const pic = tile.appendChild(pvPaint(el('i'), i));
+      if (blur) pic.style.filter = 'blur(' + blur + 'px)';
+      if (settings.showBadges && i % 3 === 1) tile.appendChild(el('span', 'rb-pv-heart')).appendChild(iconNode('heart', 16));
+    });
+    return box;
+  }
+  const pvStage = (cls) => el('div', 'ds-preview stage' + (cls ? ' ' + cls : ''));
+
+  const PREVIEWS = {
+    tiles: () => pvTiles(8),
+    blur: () => pvTiles(8, Number(settings.debugBlurPx) || 0),
+    motion() {
+      const box = pvTiles(8);
+      box.classList.add('rb-pv-move');
+      return box;
+    },
+    backdrop() {
+      const box = pvTiles(8, Number(settings.searchBgBlur) || 0);
+      box.append(el('i', 'rb-pv-veil'), el('i', 'rb-pv-panel'));
+      return box;
+    },
+    // The page with the bars that are on.
+    page() {
+      const box = pvStage('rb-pv-page');
+      if (!settings.hideHeader) box.appendChild(el('i', 'top'));
+      if (!settings.hideSide) box.appendChild(el('i', 'side'));
+      const grid = box.appendChild(el('div', 'tiles'));
+      mapN(8, (i) => grid.appendChild(pvPaint(el('i'), i)));
+      return box;
+    },
+    font: () => pvFont(fontStackFor(settings.fontFamily), 700),
+    logo() {
+      const [, stack, weight] = logoStyle(settings.logoFont);
+      return pvFont(stack, weight, true);
+    },
+    insult() {
+      const box = pvStage();
+      if (!settings.showInsults) return box;
+      if (settings.soulsInsults) box.appendChild(el('div', 'rb-pv-souls', 'INSULT DELIVERED'));
+      else box.appendChild(pvToast('Something rude', 'heart'));
+      return box;
+    },
+    toast() {
+      const box = pvStage();
+      box.appendChild(pvToast('Added to favorites.', 'heart'));
+      return box;
+    },
+    mini() {
+      const box = pvStage(), mini = pvPaint(el('i', 'rb-pv-mini'), 4);
+      mini.style.setProperty('--k', (Number(settings.devMiniSize) || 100) / 100);
+      box.append(pvPaint(el('i', 'rb-pv-small'), 4), mini);
+      return box;
+    },
+    sky() {
+      const box = pvStage();
+      mapN(Math.round(70 * settings.devDust), (i) => {
+        const s = box.appendChild(el('i', 'rb-pv-speck'));
+        // Fixed positions that look random: the preview is drawn again on every step of a slider.
+        s.style.left = (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1) * 100 + '%';
+        s.style.top = (Math.abs(Math.sin(i * 78.233) * 12543.123) % 1) * 100 + '%';
+        s.style.opacity = 0.2 + (i % 5) * 0.15;
+      });
+      const ring = (n, r, cls) => mapN(n, (i) => {
+        const o = box.appendChild(el('i', 'rb-pv-orbit ' + cls)), a = (i / n) * 2 * Math.PI;
+        o.style.transform = 'translate(' + Math.cos(a) * r + 'px,' + Math.sin(a) * r + 'px)';
+        if (cls === 'photo') pvPaint(o, i);
+      });
+      ring(settings.devOrbitDots, 26, 'dot');
+      ring(settings.devFocusPhotos, 105, 'photo');
+      box.appendChild(el('span', 'rb-pv-star')).appendChild(iconNode('star', 20));
+      return box;
+    },
+  };
+  function pvFont(stack, weight, logo) {
+    const box = el('div', 'ds-preview font');
+    box.style.setProperty('--sample', stack);
+    box.appendChild(el('b', null, logo ? 'REALBOORU' : 'Favorites 0123')).style.fontWeight = weight;
+    if (!logo) box.appendChild(el('p', 'rb-pal-detail-body', 'The quick brown fox jumps over the lazy dog.'));
+    return box;
+  }
+  function pvToast(text, ico) {
+    const toast = el('div', 'rb-pv-toast');
+    toast.append(iconNode(ico, 16), el('span', null, text));
+    toast.appendChild(el('i')).style.animationDuration = settings.devToastMs + 'ms';
+    return toast;
+  }
+
+  // ---------- Rows ----------
+  // Each has one control: `toggle` (switch), `range` (slider), `seg` (segment), `swatches` (colors) or `chevron` (opens a page).
+  const setRow = (key, ico, title, sub, detail, more) => Object.assign({ kind: 'cmd', id: 'set-' + key, ico, title, sub, detail }, more);
+
+  const setSwitch = (key, ico, title, sub, detail, more) =>
+    setRow(key, ico, title, sub, detail, Object.assign({ toggle: !!settings[key], run: () => save(key, !settings[key]) }, more));
+
+  const setSlider = (key, ico, title, sub, detail, [min, max, step, unit], more) =>
+    setRow(key, ico, title, sub, detail, Object.assign({
+      range: { key, min, max, step, unit },
+      turn: (by) => save(key, Math.max(min, Math.min(max, settings[key] + by * step))),
+    }, more));
+
+  // `more.value` and `more.pick` replace the plain read and write of the key.
+  function setSegment(key, ico, title, sub, detail, options, more) {
+    const { value = settings[key], pick = (v) => save(key, v), ...rest } = more || {};
+    const at = options.findIndex(([v]) => v === value), last = options.length - 1;
+    const go = (i) => { if (i !== at) pick(options[i][0]); };
+    return setRow(key, ico, title, sub, detail, Object.assign({
+      seg: { labels: options.map((o) => o[1]), index: at },
+      pick: go,
+      run: () => go((at + 1) % options.length),
+      turn: (by) => go(Math.max(0, Math.min(last, at + by))),
+    }, rest));
+  }
+
+  function settingsGroups() {
+    const desktop = (...rows) => (MOBILE ? [] : rows);
+    const accent = ACCENT_PRESETS.findIndex(([hex]) => hex.toLowerCase() === settings.accentColor.toLowerCase()), lastAccent = ACCENT_PRESETS.length - 1;
+    const pickAccent = (i) => { if (i !== accent) save('accentColor', ACCENT_PRESETS[i][0]); };
+    const shake = { words: 'shake wiggle mini preview hover' };
+    const sky = { preview: 'sky', words: 'sky constellation stars' };
+    const groups = [
+      ['Appearance', [
+        setRow('accent', 'palette', 'Accent color', '', 'The one color for buttons, focus, selection and highlights.', {
+          swatches: ACCENT_PRESETS, pick: pickAccent, preview: 'tiles', words: 'theme colour',
+          run: () => pickAccent((accent + 1) % ACCENT_PRESETS.length), turn: (by) => pickAccent(Math.max(0, Math.min(lastAccent, accent + by))),
+        }),
+        setRow('font', 'type', 'Font', customName(settings.fontFamily) || (FONT_OPTIONS.find(([v]) => v === settings.fontFamily) || [0, settings.fontFamily])[1], 'The typeface of the whole site.',
+          { chevron: true, preview: 'font', words: 'typeface typography custom ' + FONT_OPTIONS.map((f) => f[1]).join(' '), run: () => openSettingsView('font') }),
+        setRow('logo', 'type', 'Logo font', logoStyle(settings.logoFont)[0], 'The typeface of the name in the header.',
+          { chevron: true, preview: 'logo', words: 'typeface typography wordmark custom ' + Object.values(LOGO_FONTS).map((f) => f[0]).join(' '), run: () => openSettingsView('logo') }),
+        setSwitch('siteTheme', 'wand', 'Site redesign', 'After a reload', 'Restyles Realbooru itself. Off, only the parts this script adds are styled.', { words: 'theme dark' }),
+        ...desktop(
+          setSwitch('hideHeader', 'panel', 'Hide the header', 'Comes back at the top edge', 'More room for the grid. The header returns while the pointer is at the top edge.', { preview: 'page', words: 'top bar' }),
+          setSwitch('hideSide', 'panel', 'Hide the tag sidebar', 'Comes back at the left edge', 'More room for the grid. The sidebar returns while the pointer is at the left edge.', { preview: 'page', words: 'side bar tags' }),
+        ),
+        setSlider('searchBgBlur', 'droplet', 'Backdrop blur', 'Behind palette and viewer', 'How much the page blurs behind the palette and the viewer.', [0, 20, 2, ' px'], { preview: 'backdrop', words: 'glass background' }),
+        setSlider('motionSpeed', 'gauge', 'Motion speed', 'Higher is faster', 'The speed of every small animation: hearts, toasts, the viewer and the palette.', [50, 200, 25, '%'], { preview: 'motion', words: 'animation' }),
+        setSwitch('reduceMotion', 'gauge', 'Reduce motion', 'No animations', 'Turns the animations of the palette and the viewer off.', { words: 'animation accessibility' }),
+      ]],
+      ['Home and favorites', [
+        setSwitch('homeFeed', 'compass', 'Personal feed', 'After a reload', 'The home page shows posts picked from your stars and favorites. Off, it is the site\'s own.', { words: 'for you fyp' }),
+        setSwitch('showBadges', 'heart', 'Favorite badges', 'A heart on thumbnails', 'Marks the thumbnails of posts you already favorited.', { preview: 'tiles', words: 'heart' }),
+        setRow('name', 'user', 'Display name', settings.displayName || 'gooner', 'The name in the greeting on your favorites page.', {
+          words: 'greeting hello',
+          run: () => {
+            const v = window.prompt('Display name for the favorites greeting', settings.displayName || '');
+            if (v != null) save('displayName', String(v).trim().slice(0, 40));
+          },
+        }),
+      ]],
+      ['Infinite scroll', [
+        setSwitch('infiniteSite', 'refresh', 'In the grid', 'Next page near the bottom', 'Loads the next page of the grid before you reach the end.', { words: 'site auto load' }),
+        setSwitch('infiniteViewer', 'refresh', 'In the viewer', 'Past the last post', 'Loads the next page when you browse past the last post.', { words: 'auto load' }),
+        setSwitch('infinitePalette', 'refresh', 'In the palette', 'Search results', 'Loads more results as you scroll them in the palette.', { words: 'auto load' }),
+        setSlider('infinitePreloadPx', 'refresh', 'Preload distance', 'From the bottom', 'How early the next page of the grid starts to load.', [400, 2000, 200, ' px']),
+        setSegment('infiniteMaxPages', 'refresh', 'Page limit', '', 'The most pages one visit loads by itself.', [[10, '10'], [20, '20'], [50, '50'], [0, 'None']], { words: 'max auto pages unlimited' }),
+        setSwitch('showPaginator', 'refresh', 'Page numbers', 'The site\'s own paginator', 'Keeps the page numbers under the grid.', { words: 'show paginator' }),
+      ]],
+      ['Viewer', [
+        setSegment('devNavIdle', 'maximize', 'Hide controls', '', 'How long the bar at the bottom stays when nothing moves.', [[1500, '1.5 s'], [2600, '2.6 s'], [5000, '5 s'], [0, 'Never']], { words: 'nav bar fade idle' }),
+      ]],
+      ['Previews', desktop(
+        setSlider('devHoverDelay', 'play', 'Hover delay', 'Before a thumbnail plays', 'How long the pointer rests on a video or GIF before it starts.', [0, 800, 50, ' ms'], { words: 'preview thumbnail' }),
+        setSwitch('shakePreview', 'image', 'Shake to preview', 'A larger look at a thumbnail', 'Shake the pointer over a thumbnail to open it larger.', shake),
+        setSegment('shakeSensitivity', 'image', 'Sensitivity', '', 'How much of a shake it takes.', [['low', 'Low'], ['normal', 'Normal'], ['high', 'High']], shake),
+        setSlider('devMiniSize', 'image', 'Preview size', 'Of the shake preview', 'How large the shake preview opens.', [60, 180, 5, '%'], { preview: 'mini', words: shake.words }),
+        setSwitch('shakePopSound', 'volume', 'Pop sound', 'With the shake preview', 'A soft pop when the shake preview opens and closes.', { words: shake.words + ' audio' }),
+      )],
+      ['Toasts and sound', [
+        setSwitch('sounds', 'volume', 'Sound effects', 'Soft tones', 'For the viewer, favorites, stars and constellations.', { words: 'audio mute' }),
+        setSegment('devToastMs', 'bell', 'Toast duration', '', 'How long a toast stays. The heartbeat follows it.', [[1500, '1.5 s'], [3200, '3.2 s'], [5000, '5 s'], [8000, '8 s']], { preview: 'toast', words: 'notification' }),
+        setSwitch('showInsults', 'comment', 'Insult toasts', 'Opening or favoriting a post', 'A random line when you open or favorite a post.', { preview: 'insult' }),
+        setSwitch('soulsInsults', 'comment', 'Dark Souls insults', 'A banner and a sword', 'A banner replaces the insult toast, and a drawn sword replaces the heartbeat.', { preview: 'insult', words: 'bonfire' }),
+        setSwitch('heartbeatSound', 'volume', 'Heartbeat', 'With an insult toast', 'A lub-dub while an insult is up. Off, the sword of the Dark Souls banner is silent too.', { words: 'sound audio sword' }),
+      ]],
+      ['Keys and drawer', [
+        ...desktop(setSwitch('keyboardNav', 'keyboard', 'Keyboard navigation', 'Arrow keys on the grid', 'The arrow keys move a cursor over the grid, and Enter opens the post.', { words: 'shortcuts' })),
+        setSwitch('panicKey', 'keyboard', 'Panic key', 'A quick way out', 'Swaps the page for a plain article. Press it again to return.', { words: 'hide boss shortcuts backtick' }),
+        ...desktop(setSwitch('drawerEnabled', 'upload', 'Upload drawer', 'Tag sets and autofill', 'Tag sets, a media list and autofill for uploads. Off, upload pages keep their own style.', { words: 'autofill' })),
+      ]],
+      ['Sky', [
+        setSlider('devDust', 'constellation', 'Dust', 'Background specks', 'How many specks the Sky draws. Lower is lighter on slow machines.', [0.25, 2, 0.25, '×'], sky),
+        setSlider('devOrbitDots', 'constellation', 'Hover dots', 'Around a star', 'The dots that circle a star under the pointer.', [1, 8, 1, ''], sky),
+        setSlider('devFocusPhotos', 'constellation', 'Focus photos', 'Around an open star', 'The most favorites that orbit a star once you click its name.', [4, 16, 1, ''], sky),
+        setSegment('devWobble', 'constellation', 'Star wobble', '', 'How springy stars are when you drag them.', [['off', 'Off'], ['loose', 'Loose'], ['default', 'Mid'], ['tight', 'Tight']], { words: sky.words + ' default' }),
+        // An older switch could turn these two off, so "Off" reads and clears it.
+        setSegment('devShootRate', 'constellation', 'Shooting stars', '', 'How often they cross the Sky.', [[0, 'Off'], [0.5, 'Few'], [1, 'Some'], [2, 'Many']],
+          { words: sky.words, value: settings.fxShoot ? settings.devShootRate : 0, pick: (v) => { store('fxShoot', true); save('devShootRate', v); } }),
+        setSegment('devSkyEvents', 'constellation', 'Satellite', '', 'How often the satellite crosses the Sky. Click it to hear it.', [['off', 'Off'], ['rare', 'Rare'], ['often', 'Often']],
+          { words: sky.words + ' events', value: settings.fxSat ? settings.devSkyEvents : 'off', pick: (v) => { store('fxSat', true); save('devSkyEvents', v); } }),
+      ]],
+      ['Developer', [
+        setSwitch('debugBlur', 'image', 'Debug blur', 'For screenshots', 'Blurs every image and video, so a screenshot can be shared.', { preview: 'blur', words: 'screenshot censor hide privacy' }),
+        setSlider('debugBlurPx', 'image', 'Blur strength', 'Of the debug blur', 'How strong the debug blur is.', [0, 24, 2, ' px'], { preview: 'blur', words: 'screenshot' }),
+        setSegment('devHistoryMax', 'search', 'Search history', '', 'How many recent searches the palette keeps.', [[10, '10'], [20, '20'], [50, '50'], [100, '100']], { words: 'recent searches' }),
+        setSegment('devScanThreads', 'terminal', 'Scan threads', '', 'How many posts a tag scan reads at once. Fewer is gentler on the site.', [[1, '1'], [3, '3'], [6, '6']]),
+        setRow('reset', 'back15', PAL.armed ? 'Reset all settings?' : 'Reset settings', PAL.armed ? 'Press again to confirm' : 'Back to the defaults',
+          'Puts every setting back to its default. Your stars, favorites and added fonts stay.', { armed: !!PAL.armed, words: 'defaults', run: resetSettings }),
+      ]],
+      ['Info', [DATA_ROW, { kind: 'info', id: 'info', title: 'Realbooru Enhancer', sub: 'Version ' + VERSION, words: 'info about shortcuts keys help credits', ico: 'info' }]],
+    ];
+    return groups.filter((g) => g[1].length);
+  }
+
+  function resetSettings() {
+    if (!PAL.armed) { PAL.armed = 'set-reset'; return; }
+    PAL.armed = null;
+    Object.entries(defaults).forEach(([k, v]) => { settings[k] = v; GM_setValue(k, v); });
+    mobileLimits();
+    cloudTouch();
+    apply();
+    showToast('Settings are back to the defaults.', 'neutral');
+  }
+
+  /* ==========================================================================
    * command palette: DOM, rendering, keys
    * ======================================================================== */
   const MODE_CHIP = { '': '', '/': 'Search', '>': 'Commands', '*': 'Favorites' };
@@ -9110,23 +9235,23 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   function ensurePalette() {
     if (document.getElementById('rb-pal-backdrop')) return;
 
-    const backdrop = el('div', 'rb-root');
+    const backdrop = el('div', 'rb-root ds-root ds-backdrop');
     backdrop.id = 'rb-pal-backdrop';
     backdrop.innerHTML = `
-      <div id="rb-pal" role="dialog" aria-label="Command palette">
-        <div class="rb-pal-head">
+      <div id="rb-pal" class="ds-panel" role="dialog" aria-label="Command palette">
+        <div class="ds-panel-head">
           <span class="rb-pal-mode" id="rb-pal-mode"></span>
           <input id="rb-pal-input" type="text" placeholder="Search, or type / &gt; * to pick a mode" autocomplete="off" spellcheck="false">
-          <span class="rb-pal-chip" id="rb-pal-chip" hidden></span>
+          <span class="ds-panel-chip" id="rb-pal-chip" hidden></span>
         </div>
         <div class="rb-pal-prefixes" id="rb-pal-prefixes">
           <button type="button" data-prefix="/"><b>/</b>Search</button>
           <button type="button" data-prefix="&gt;"><b>&gt;</b>Commands</button>
           <button type="button" data-prefix="*"><b>*</b>Favorites</button>
         </div>
-        <div class="rb-pal-body">
-          <div class="rb-pal-list" id="rb-pal-list" role="listbox"></div>
-          <div class="rb-pal-detail" id="rb-pal-detail"></div>
+        <div class="ds-panel-body">
+          <div class="ds-list" id="rb-pal-list" role="listbox"></div>
+          <div class="ds-detail" id="rb-pal-detail"></div>
         </div>
         <div class="ds-panel-foot"></div>
       </div>`;
@@ -9151,7 +9276,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         PAL.input.blur();
         PAL.input.focus();
       });
-      const head = backdrop.querySelector('.rb-pal-head');
+      const head = backdrop.querySelector('.ds-panel-head');
       const back = el('button', 'rb-pal-back');
       back.type = 'button';
       back.setAttribute('aria-label', 'Back');
@@ -9201,10 +9326,21 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     });
     // Clicks in the list or detail pane keep focus in the input. Form fields there take the focus themselves.
     [PAL.list, PAL.detail].forEach((n) => n.addEventListener('mousedown', (e) => {
-      if (e.target.closest('input, textarea, select, label')) return;
-      if (!e.target.closest('button')) e.preventDefault();
+      if (e.target.closest('input, textarea, select, label')) return; // a slider gives the focus back when it is let go
+      if (n === PAL.list || !e.target.closest('button')) e.preventDefault();
       PAL.input.focus();
     }));
+
+    // In place, not renderPalette(): a new row would end the drag.
+    PAL.list.addEventListener('input', (e) => {
+      const index = [...PAL.list.querySelectorAll('.ds-row')].indexOf(e.target.closest('.ds-row'));
+      if (index !== PAL.index) selectRow(index);
+      const r = PAL.rows[index];
+      store(r.range.key, Number(e.target.value));
+      DS.setRange(e.target, settings[r.range.key]);
+      renderDetail(r);
+    });
+    PAL.list.addEventListener('change', () => PAL.input.focus());
 
     // Esc inside a form field in the detail pane goes back to the search box.
     PAL.detail.addEventListener('keydown', (e) => {
@@ -9216,11 +9352,12 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
     PAL.input.addEventListener('input', () => {
       const v = PAL.input.value;
-      if (!PAL.mode && /^[/>*]/.test(v)) {
+      // On its own, a prefix switches the mode from anywhere, also from the Settings page.
+      if (PAL.mode ? /^[/>*]$/.test(v) : /^[/>*]/.test(v)) {
         PAL.mode = v.charAt(0);
         PAL.input.value = v.slice(1);
       }
-      PAL.settingsView = null;
+      openMode(PAL.mode);
       if (MOBILE) palUndrill();
       renderPalette(false);
       scheduleRemote();
@@ -9240,6 +9377,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         stepPalette(e.key === 'ArrowDown' ? 1 : -1);
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && canTurn(PAL.rows[PAL.index])) {
+        e.preventDefault();
+        PAL.rows[PAL.index].turn(e.key === 'ArrowRight' ? 1 : -1);
       } else if (e.key === 'PageDown' || e.key === 'PageUp') {
         e.preventDefault();
         for (let i = 0; i < 8; i++) stepPalette(e.key === 'PageDown' ? 1 : -1);
@@ -9260,10 +9400,10 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         if (SKY.closeFocus && SKY.closeFocus()) {
           // backed out of a focused star
         } else if (PAL.settingsView) {
-          setSettingsView(null);
+          leaveSettingsView();
         } else if (PAL.input.value || PAL.mode) {
           PAL.input.value = '';
-          PAL.mode = '';
+          openMode('');
           renderPalette(false);
         } else {
           closePalette();
@@ -9271,7 +9411,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       } else if (e.key === 'Backspace' && !PAL.input.value) {
         if (PAL.settingsView) {
           e.preventDefault();
-          setSettingsView(null);
+          leaveSettingsView();
         } else if (PAL.mode) {
           e.preventDefault();
           PAL.mode = '';
@@ -9286,8 +9426,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
     PAL.prefixRow.querySelectorAll('button[data-prefix]').forEach((b) => {
       b.addEventListener('click', () => {
-        PAL.mode = b.dataset.prefix;
-        PAL.settingsView = null;
+        openMode(b.dataset.prefix);
         PAL.input.value = '';
         PAL.input.focus();
         renderPalette(false);
@@ -9296,26 +9435,26 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   }
 
   // Mobile: Sky, Taste and Info open full-screen inside the sheet, with a Back button.
-  function palDrilled() { return !!(MOBILE && PAL.backdrop && PAL.backdrop.querySelector('#rb-pal.rb-drill')); }
+  function palDrilled() { return !!(MOBILE && PAL.backdrop && PAL.backdrop.querySelector('#rb-pal.drill')); }
   function palDrill(row) {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
     if (!box) return;
-    box.classList.add('rb-drill');
+    box.classList.add('drill');
     PAL.input.readOnly = true; // keep the keyboard down while a pane is open
     PAL.input.blur();
     requestAnimationFrame(() => renderDetail(row));
   }
   function palUndrill() {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
-    if (!box || !box.classList.contains('rb-drill')) return;
-    box.classList.remove('rb-drill');
+    if (!box || !box.classList.contains('drill')) return;
+    box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
   }
 
   // Name + stylesheet URL form for a custom font. Saves, applies, then returns to the picker.
   function renderCustomFontForm(d, target) {
-    d.appendChild(el('div', 'rb-pal-detail-title', 'New font'));
+    d.appendChild(el('div', 'ds-detail-title', 'New font'));
     const note = document.createElement('div');
     note.className = 'rb-cf-note';
     note.textContent = 'The name must match the font family declared by the stylesheet.';
@@ -9363,11 +9502,21 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       loadCustomFonts();
       palUndrill();
       save(target === 'logo' ? 'logoFont' : 'fontFamily', 'custom:' + name);
-      setSettingsView(target);
+      leaveSettingsView();
     });
     nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); urlIn.focus(); } });
     if (!MOBILE) nameIn.focus();
   }
+
+  // Leaves any settings page for the list of a mode.
+  function openMode(mode) {
+    PAL.mode = mode;
+    PAL.settingsView = null;
+    PAL.trail = [];
+  }
+
+  // Left and right change the selected value. Once there is text they move the cursor.
+  function canTurn(r) { return !!(r && r.turn && !PAL.input.value); }
 
   // What Enter does on a row, for the footer.
   function enterLabel(r) {
@@ -9375,9 +9524,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
     if (r.kind === 'suggest') return 'Complete';
     if (r.kind === 'link') return 'Search';
-    if (r.kind !== 'cmd') return '';
+    if (r.kind !== 'cmd' || r.range) return '';
     if (typeof r.toggle === 'boolean') return 'Toggle';
-    if (r.seg) return 'Change';
+    if (r.turn) return 'Next';
     if (r.chevron) return 'Open';
     if (String(r.id).startsWith('back')) return 'Back';
     return PAL.settingsView ? 'Select' : 'Run';
@@ -9385,8 +9534,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
   function renderFoot(row) {
     const left = [[['\u2191', '\u2193'], 'Move']], label = enterLabel(row);
+    if (canTurn(row)) left.push([['\u2190', '\u2192'], 'Change']);
     if (label) left.push([['Enter'], label]);
-    DS.footer(PAL.foot, left, [[['Esc'], 'Close']]);
+    DS.footer(PAL.foot, left, [[['Esc'], PAL.settingsView ? 'Back' : PAL.input.value || PAL.mode ? 'Clear' : 'Close']]);
   }
 
   function renderDetail(row) {
@@ -9395,12 +9545,13 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
     if (!row) {
-      d.appendChild(el('div', 'rb-pal-detail-title', 'Command palette'));
+      d.appendChild(el('div', 'ds-detail-title', 'Command palette'));
       return;
     }
 
     if (row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
     if (row.kind === 'info') { renderInfoPane(d); return; }
+    if (row.kind === 'data') { renderDataPane(d); return; }
     if (row.kind === 'sky') {
       try { renderSkyPane(d); } catch (e) {
         console.error('[Realbooru Enhancer] Sky:', e);
@@ -9418,7 +9569,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         img.src = it.thumb;
         d.appendChild(img);
       }
-      d.appendChild(el('div', 'rb-pal-detail-title', 'Post #' + it.id));
+      d.appendChild(el('div', 'ds-detail-title', 'Post #' + it.id));
       d.appendChild(el('div', 'rb-pal-detail-sub',
         (it.video ? 'Video' : 'Image') + (isFav(it.id) ? ' · favorited' : '')));
       // The listing's title splits multi-word tags, so the real list comes from the post page.
@@ -9431,7 +9582,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
           .catch(() => { if (tagsHost.isConnected) tagsHost.replaceChildren(el('div', 'rb-card-empty', 'Could not load tags.')); });
       }
 
-      const actions = el('div', 'rb-pal-actions');
+      const actions = el('div', 'ds-detail-actions');
       const open = el('button', 'rb-btn', 'Open in viewer');
       open.type = 'button';
       open.addEventListener('click', () => activatePalette());
@@ -9445,36 +9596,23 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       return;
     }
 
-    d.appendChild(el('div', 'rb-pal-detail-title', row.title || ''));
+    d.appendChild(el('div', 'ds-detail-title', row.title || ''));
+    if (row.kind === 'cmd') {
+      d.appendChild(el('p', null, row.detail || row.sub || ''));
+      if (row.fam) d.appendChild(pvFont(row.fam, row.famW || 700, PAL.settingsView === 'logo'));
+      else if (row.preview) d.appendChild(PREVIEWS[row.preview]());
+      return;
+    }
     if (row.sub) d.appendChild(el('div', 'rb-pal-detail-sub', row.sub));
     if (row.detail) d.appendChild(el('div', 'rb-pal-detail-body', row.detail));
     if (row.kind === 'link' && row.tag) {
-      const bar = el('div', 'rb-pal-actions');
+      const bar = el('div', 'ds-detail-actions');
       const site = el('button', 'rb-btn rb-btn-ghost', 'Open on site');
       site.type = 'button';
       site.addEventListener('click', () => openSearch(row.tag, true));
       bar.append(site);
 
       d.appendChild(bar);
-    }
-
-    if (PAL.settingsView === 'accent') {
-      const sec = el('div', 'rb-pal-detail-section');
-      sec.appendChild(el('div', 'rb-pal-detail-section-title', 'Presets'));
-      const sw = el('div', 'rb-pal-swatches');
-      ACCENT_PRESETS.forEach(([hex]) => {
-        const s = el('button', 'rb-pal-swatch' + (settings.accentColor.toLowerCase() === hex.toLowerCase() ? ' on' : ''));
-        s.type = 'button';
-        s.style.background = hex;
-        setTip(s, hex);
-        s.addEventListener('click', (e) => {
-          e.stopPropagation();
-          save('accentColor', hex);
-        });
-        sw.appendChild(s);
-      });
-      sec.appendChild(sw);
-      d.appendChild(sec);
     }
 
   }
@@ -9484,7 +9622,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const { prefix, text } = parseQuery();
 
     let chipLabel = MODE_CHIP[prefix] || '';
-    if (PAL.settingsView) chipLabel = { root: 'Settings', accent: 'Accent', logo: 'Logo font', cfont: 'Custom font', dev: 'Developer' }[PAL.settingsView] || 'Font';
+    if (PAL.settingsView) chipLabel = VIEW_NAMES[PAL.settingsView];
     PAL.chip.textContent = chipLabel;
     PAL.chip.hidden = !chipLabel;
     if (chipLabel && chipLabel !== PAL.lastChip) retrig(PAL.chip, 'rb-morph', 500);
@@ -9508,7 +9646,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const modeKey = prefix + '|' + (PAL.settingsView || '');
     const stag = modeKey !== PAL.lastMode && !moOff();
     PAL.lastMode = modeKey;
-    const list = PAL.list;
+    const list = PAL.list, scroll = keepIndex ? list.scrollTop : 0;
     list.textContent = '';
     if (!built.length) {
       list.appendChild(el('div', 'rb-pal-empty', 'Nothing here.'));
@@ -9519,7 +9657,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     let selectable = -1;
     built.forEach((r) => {
       if (r.kind === 'hdr') {
-        list.appendChild(el('div', 'rb-pal-hdr', r.title));
+        list.appendChild(el('div', 'ds-section', r.title));
         return;
       }
       if (r.kind === 'empty') {
@@ -9528,11 +9666,11 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       }
       selectable += 1;
       const idx = selectable;
-      const row = el('div', 'rb-pal-row' + (idx === PAL.index ? ' sel' : ''));
+      const row = el('div', 'ds-row' + (idx === PAL.index ? ' sel' : '') + (r.armed ? ' armed' : ''));
       row.setAttribute('role', 'option');
       if (stag && idx < 9) { row.classList.add('rb-stag'); row.style.setProperty('--i', String(idx)); }
 
-      const ico = el('div', 'rb-pal-ico' + (r.thumb ? ' rb-pal-ico-thumb' : ''));
+      const ico = el('div', 'ds-row-ico' + (r.thumb ? ' thumb' : ''));
       if (r.thumb) {
         const img = el('img');
         img.alt = '';
@@ -9543,101 +9681,105 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         ico.appendChild(iconNode(r.ico || 'search', 16));
       }
 
-      const txt = el('div', 'rb-pal-txt');
-      const tt = el('div', 'rb-pal-t', r.title);
-      if (r.fam) { tt.style.fontFamily = r.fam; if (r.famW) tt.style.fontWeight = String(r.famW); }
+      const txt = el('div', 'ds-row-txt');
+      const tt = el('div', 'ds-row-title', r.title);
+      if (r.fam) { tt.style.setProperty('font-family', r.fam, 'important'); if (r.famW) tt.style.fontWeight = String(r.famW); }
       txt.appendChild(tt);
-      if (r.sub) txt.appendChild(el('div', 'rb-pal-s', r.sub));
+      if (r.sub) txt.appendChild(el('div', 'ds-row-sub', r.sub));
       row.append(ico, txt);
 
-      if (typeof r.toggle === 'boolean') {
-        const tog = el('span', 'rb-pal-tog' + (r.toggle ? ' on' : ''));
-        tog.setAttribute('role', 'switch');
-        tog.setAttribute('aria-checked', r.toggle ? 'true' : 'false');
-        tog.appendChild(el('i'));
-        PAL.togPrev = PAL.togPrev || {};
-        const was = PAL.togPrev[r.id];
-        PAL.togPrev[r.id] = r.toggle;
-        if (was !== undefined && was !== r.toggle && !moOff()) {
-          tog.classList.toggle('on', was);
-          requestAnimationFrame(() => requestAnimationFrame(() => tog.classList.toggle('on', r.toggle)));
-        }
-        row.appendChild(tog);
-      }
-      if (r.seg) {
-        const sg = el('span', 'rb-pal-seg');
-        sg.setAttribute('role', 'radiogroup');
-        sg.style.setProperty('--n', String(r.seg.labels.length));
-        const ind = el('i');
-        sg.appendChild(ind);
-        r.seg.labels.forEach((lab, i) => {
-          const b = el('button', 'rb-pal-seg-b' + (i === r.seg.index ? ' on' : ''), lab);
-          b.type = 'button';
-          b.setAttribute('role', 'radio');
-          b.setAttribute('aria-checked', i === r.seg.index ? 'true' : 'false');
-          b.addEventListener('click', (e) => { e.stopPropagation(); if (i !== r.seg.index) r.seg.pick(i); });
-          sg.appendChild(b);
-        });
-        PAL.segPrev = PAL.segPrev || {};
-        const prevI = PAL.segPrev[r.id];
-        PAL.segPrev[r.id] = r.seg.index;
-        const place = (k) => { ind.style.transform = 'translateX(' + (k * 100) + '%)'; };
-        if (prevI !== undefined && prevI !== r.seg.index && !moOff()) {
-          place(prevI);
-          requestAnimationFrame(() => requestAnimationFrame(() => place(r.seg.index)));
-        } else place(r.seg.index);
-        row.appendChild(sg);
-      }
-      if (r.chevron) {
-        const ch = el('span', 'rb-pal-chevron');
-        ch.appendChild(iconNode('chevron', 16));
-        row.appendChild(ch);
-      }
-
-      row.addEventListener('mouseenter', () => {
-        if (MOBILE) return; // touch: the detail opens on tap, not on hover
-        PAL.index = idx;
-        list.querySelectorAll('.rb-pal-row').forEach((n, i) => n.classList.toggle('sel', i === idx));
-        placeHl(true);
-        renderDetail(PAL.rows[idx]);
+      row.appendChild(rowControl(r));
+      row.addEventListener('mousemove', (e) => {
+        // Touch opens the detail on a tap. A row that slides under a still pointer is not a hover, and a drag keeps its row.
+        if (MOBILE || e.buttons || idx === PAL.index || (!e.movementX && !e.movementY)) return;
+        selectRow(idx);
       });
-      row.addEventListener('click', () => {
-        PAL.index = idx;
-        if (MOBILE && (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'form')) { palDrill(r); return; }
-        activatePalette();
+      row.addEventListener('click', (e) => {
+        if (idx !== PAL.index) selectRow(idx);
+        if (MOBILE && ['sky', 'taste', 'info', 'data', 'form'].includes(r.kind)) { palDrill(r); return; }
+        const option = e.target.closest('[data-i]');
+        if (option) r.pick(Number(option.dataset.i));
+        else if (!r.turn) activatePalette(); // a click beside a slider or a segment only selects the row
       });
       list.appendChild(row);
     });
 
-    placeHl(false);
+    placeHl();
+    list.scrollTop = scroll;
     if (!MOBILE || palDrilled()) renderDetail(PAL.rows[PAL.index] || null);
   }
 
-  // One highlight pill that slides between rows instead of each row lighting up on its own.
-  function placeHl(animate) {
-    const list = PAL.list;
-    if (!list) return;
-    const sel = list.querySelector('.rb-pal-row.sel');
-    let hl = list.querySelector('.rb-pal-hl');
-    // Without motion the row paints its own background.
-    if (!sel || moOff()) { if (hl) hl.remove(); list.classList.remove('rb-hl-on'); return; }
-    if (!hl) { hl = el('div', 'rb-pal-hl'); list.insertBefore(hl, list.firstChild); animate = false; }
-    list.classList.add('rb-hl-on');
-    if (!animate) hl.style.transition = 'none';
-    hl.style.width = sel.offsetWidth + 'px';
-    hl.style.height = sel.offsetHeight + 'px';
-    hl.style.transform = 'translate(' + sel.offsetLeft + 'px,' + sel.offsetTop + 'px)';
-    if (!animate) { void hl.offsetWidth; hl.style.transition = ''; }
+  // The one control of a row. A changed switch or segment starts at its old value and slides.
+  function rowControl(r) {
+    const end = el('span', 'ds-row-end');
+    const slide = (value, show) => {
+      const was = PAL.shown[r.id];
+      PAL.shown[r.id] = value;
+      if (was === undefined || was === value || moOff()) { show(value); return; }
+      show(was);
+      requestAnimationFrame(() => requestAnimationFrame(() => show(value)));
+    };
+    if (typeof r.toggle === 'boolean') {
+      const sw = end.appendChild(el('span', 'ds-switch'));
+      sw.setAttribute('role', 'switch');
+      sw.setAttribute('aria-label', r.title);
+      sw.appendChild(el('i'));
+      slide(r.toggle, (on) => sw.setAttribute('aria-checked', on ? 'true' : 'false'));
+    } else if (r.range) {
+      end.appendChild(DS.range(r.title, r.range, settings[r.range.key]));
+    } else if (r.seg) {
+      const seg = end.appendChild(el('span', 'ds-seg'));
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', r.title);
+      seg.style.setProperty('--n', String(r.seg.labels.length));
+      seg.appendChild(el('i'));
+      const all = r.seg.labels.map((label, i) => {
+        const b = seg.appendChild(el('button', null, label));
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.dataset.i = i;
+        return b;
+      });
+      slide(r.seg.index, (at) => all.forEach((b, i) => b.setAttribute('aria-pressed', i === at ? 'true' : 'false')));
+    } else if (r.swatches) {
+      r.swatches.forEach(([hex, name], i) => {
+        const b = end.appendChild(el('button', 'ds-swatch'));
+        b.type = 'button';
+        b.tabIndex = -1;
+        b.dataset.i = i;
+        b.style.setProperty('--swatch', hex);
+        b.setAttribute('aria-pressed', settings.accentColor.toLowerCase() === hex.toLowerCase() ? 'true' : 'false');
+        setTip(b, name);
+      });
+    } else if (r.chevron) {
+      end.appendChild(iconNode('chevron', 14));
+    }
+    return end;
+  }
+
+  // One highlight that slides between rows instead of each row lighting up on its own.
+  function placeHl() {
+    const sel = PAL.list.querySelector('.ds-row.sel');
+    let hl = PAL.list.querySelector('.ds-hl');
+    if (!sel) { if (hl) hl.remove(); return; }
+    if (!hl) { hl = el('div', 'ds-hl'); PAL.list.insertBefore(hl, PAL.list.firstChild); }
+    hl.style.transform = 'translateY(' + sel.offsetTop + 'px)';
+  }
+
+  function selectRow(index, scroll) {
+    PAL.index = index;
+    const r = PAL.rows[index];
+    // Moving away takes the second press of "Reset settings" back.
+    if (PAL.armed && (!r || r.id !== PAL.armed)) { PAL.armed = null; renderPalette(true); }
+    const nodes = PAL.list.querySelectorAll('.ds-row');
+    nodes.forEach((n, i) => { n.classList.toggle('sel', i === index); n.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
+    placeHl();
+    if (scroll && nodes[index]) nodes[index].scrollIntoView({ block: 'nearest' });
+    if (!MOBILE || palDrilled()) renderDetail(r || null);
   }
 
   function stepPalette(dir) {
-    if (!PAL.rows.length) return;
-    PAL.index = (PAL.index + dir + PAL.rows.length) % PAL.rows.length;
-    const nodes = PAL.list.querySelectorAll('.rb-pal-row');
-    nodes.forEach((n, i) => n.classList.toggle('sel', i === PAL.index));
-    placeHl(true);
-    if (nodes[PAL.index]) nodes[PAL.index].scrollIntoView({ block: 'nearest' });
-    renderDetail(PAL.rows[PAL.index]);
+    if (PAL.rows.length) selectRow((PAL.index + dir + PAL.rows.length) % PAL.rows.length, true);
   }
 
   // Puts a query in the palette input and loads its results here.
@@ -9680,7 +9822,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       if (PAL.open) renderPalette(true);
       return;
     }
-    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'form') return;
+    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
     if (r.kind === 'suggest') {
       applySuggestion(r.value);
       return;
@@ -9772,6 +9914,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.lastMode = undefined;
     if (!PAL.open) return;
     PAL.open = false;
+    PAL.armed = null;
     if (MOBILE) { palUndrill(); if (PAL.input) PAL.input.setAttribute('inputmode', 'none'); }
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');

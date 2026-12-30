@@ -18,8 +18,6 @@
     debugBlurPx: 4,
     siteTheme: true,
     homeFeed: true,
-    // Developer mode values (Settings > Developer).
-    devMode: false,
     devOrbitDots: 5,
     devFocusPhotos: 8,
     devDust: 1,
@@ -32,14 +30,14 @@
     devHoverDelay: 0,
     devToastMs: 3200,
     motionSpeed: 100, // percent: higher is faster
-    // Infinite scroll (Developer).
+    // Infinite scroll.
     infiniteSite: true,
     infinitePalette: true,
     infiniteViewer: true,
     showPaginator: false,
     infinitePreloadPx: 800,
     infiniteMaxPages: 20,
-    // Display name for favorites greeting (Developer).
+    // Display name for favorites greeting.
     displayName: '',
     // Shake-to-preview.
     shakePreview: true,
@@ -53,7 +51,6 @@
     // Upload drawer (Shift+D) and the upload page restyle.
     drawerEnabled: true,
   };
-  const DEV_KEYS = ['fxShoot', 'fxSat', 'devOrbitDots', 'devFocusPhotos', 'devDust', 'devShootRate', 'devWobble', 'devNavIdle', 'devHistoryMax', 'devScanThreads', 'devHoverDelay', 'devToastMs', 'motionSpeed', 'infiniteSite', 'infinitePalette', 'infiniteViewer', 'showPaginator', 'infinitePreloadPx', 'infiniteMaxPages', 'displayName', 'shakePreview', 'shakeSensitivity', 'shakePopSound', 'devMiniSize', 'devSkyEvents'];
   const WOBBLE = { off: [0, 0], loose: [0.03, 0.93], default: [0.045, 0.9], tight: [0.08, 0.85] };
 
   const FONT_OPTIONS = [
@@ -156,13 +153,18 @@
     settings[k] = GM_getValue(k, v);
   }
   // Mobile mode: these stay off in memory only, so the desktop choices in storage are untouched.
-  if (MOBILE) Object.assign(settings, { keyboardNav: false, shakePreview: false, drawerEnabled: false });
+  const mobileLimits = () => { if (MOBILE) Object.assign(settings, { keyboardNav: false, shakePreview: false, drawerEnabled: false }); };
+  mobileLimits();
 
-  function save(key, value) {
+  // Stores and applies a value. save() also draws the palette again, which would end the drag of a slider.
+  function store(key, value) {
     settings[key] = value;
     GM_setValue(key, value);
     cloudTouch();
     apply();
+  }
+  function save(key, value) {
+    store(key, value);
     if (PAL.open) renderPalette(true);
   }
 

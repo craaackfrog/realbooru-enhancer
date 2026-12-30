@@ -40,7 +40,7 @@ const STORE = {
     }, [{ ...STORE, ...store }, SRC]);
     p.gm = (k) => p.evaluate((x) => { const v = window.__S[x]; return v === undefined ? null : JSON.parse(v); }, k);
     p.shot = (n) => p.screenshot({ path: path.join(SHOTS, `canvas-${n}.png`) });
-    p.palette = async (row) => { await p.keyboard.press('Shift+Space'); await p.locator('.rb-pal-row', { hasText: row }).first().click(); await p.waitForTimeout(500); };
+    p.palette = async (row) => { await p.keyboard.press('Shift+Space'); await p.locator('.ds-row', { hasText: row }).first().click(); await p.waitForTimeout(500); };
     await p.goto('https://realbooru.com/index.php?page=favorites&s=view&id=1');
     await p.waitForSelector('.rb-fav-grid .thumb');
     await p.waitForTimeout(1500);

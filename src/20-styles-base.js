@@ -293,7 +293,7 @@ html.rb-debug-blur .col.thumb img,
 html.rb-debug-blur span.thumb img,
 html.rb-debug-blur .rb-expanded,
 html.rb-debug-blur .rb-detail-thumb,
-html.rb-debug-blur .rb-pal-ico img,
+html.rb-debug-blur .ds-row-ico img,
 html.rb-debug-blur .imageContainer img,
 html.rb-debug-blur .imageContainer video,
 html.rb-debug-blur video {
@@ -399,8 +399,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-taste-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--rb-text-3); }
 
 /* info & backup */
-.rb-info-ico { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #fff; margin-bottom: 10px; }
-.rb-info-ver { margin-top: 4px; font: 500 15px/1.3 var(--rb-font); color: var(--rb-text-2); }
 .rb-info-text { margin-top: 14px; max-width: 560px; white-space: pre-line; font: 400 13px/1.6 var(--rb-font); color: var(--rb-text-3); }
 .rb-info-h { margin-top: 22px; }
 .rb-store-row { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: 13px; color: var(--rb-text-1); }
@@ -412,8 +410,6 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-store-row .rb-btn:disabled { opacity: .4; cursor: default; }
 .rb-store-note { margin-top: 8px; font-size: 12px; color: var(--rb-text-3); }
 .rb-info-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.rb-info-keys { margin-top: 14px; display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; align-items: center; font-size: 12px; color: var(--rb-text-2); }
-.rb-info-keys .k { display: flex; gap: 4px; }
 
 /* taste: scan + insights */
 .rb-taste-scan { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 14px; background: rgba(255,255,255,.04); font-size: 12px; color: var(--rb-text-2); }
@@ -458,7 +454,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-back.on { opacity: 1; pointer-events: auto; }
 
 /* favorite constellation: fills the palette detail pane */
-.rb-pal-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
+.ds-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
 .rb-sky-wrap { position: absolute; inset: 0; background: #04050f; overflow: hidden; }
 .rb-sky { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; animation: rb-sky-in .7s var(--rb-ease) both; }
 .rb-sky.rb-sky-still { animation: none; }
