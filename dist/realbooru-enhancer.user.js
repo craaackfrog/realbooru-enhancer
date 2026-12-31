@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.1
+// @version      1.61.2
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.1';
+  const VERSION = '1.61.2';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -2542,6 +2542,7 @@ html.rb-mobile {
   --rb-card-w: min(100vw - 16px, 420px);
 }
 /* 1.55.1: Favorites on phones use two equal columns, like the other grids */
+html.rb-mobile.rb-site .rb-fav-hero { row-gap: 10px; }
 html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,
@@ -3205,7 +3206,11 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       muteBtn.replaceChildren(iconNode(v.muted || v.volume === 0 ? 'mute' : 'volume', 18));
       slider.value = v.muted ? 0 : Math.round(v.volume * 100);
     });
-    v.addEventListener('click', () => { if (!VIEW.open || !VIEW.zoom.moved) toggle(); });
+    v.addEventListener('click', (e) => {
+      if (VIEW.open && VIEW.zoom.moved) return;
+      if (VIEW.open && e.pointerType === 'touch') wrap._vp.wake(); // a tap in the Viewer only shows the bar
+      else toggle();
+    });
     v.addEventListener('dblclick', fs);
 
     // Scrub by pressing and dragging on the rail.

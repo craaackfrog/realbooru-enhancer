@@ -72,6 +72,7 @@ html.rb-mobile {
   --rb-card-w: min(100vw - 16px, 420px);
 }
 /* 1.55.1: Favorites on phones use two equal columns, like the other grids */
+html.rb-mobile.rb-site .rb-fav-hero { row-gap: 10px; }
 html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,

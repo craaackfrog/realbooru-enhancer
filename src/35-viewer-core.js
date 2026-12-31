@@ -212,7 +212,11 @@
       muteBtn.replaceChildren(iconNode(v.muted || v.volume === 0 ? 'mute' : 'volume', 18));
       slider.value = v.muted ? 0 : Math.round(v.volume * 100);
     });
-    v.addEventListener('click', () => { if (!VIEW.open || !VIEW.zoom.moved) toggle(); });
+    v.addEventListener('click', (e) => {
+      if (VIEW.open && VIEW.zoom.moved) return;
+      if (VIEW.open && e.pointerType === 'touch') wrap._vp.wake(); // a tap in the Viewer only shows the bar
+      else toggle();
+    });
     v.addEventListener('dblclick', fs);
 
     // Scrub by pressing and dragging on the rail.

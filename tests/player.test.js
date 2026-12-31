@@ -128,7 +128,19 @@ const makeClip = async (browser) => {
     await p.evaluate(() => { window.__abort = 2; }); s = await next(p); ok(!s.paused && s.muted, 'viewer: interrupted twice, it plays muted');
     await p.evaluate(() => { window.__stall = true; }); s = await next(p); ok(!s.paused && !s.muted, 'viewer: a video paused before it shows plays once it does');
   };
-  await desktop(); await mobile(); await viewer();
+  const viewerPhone = async () => {
+    const p = await open({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' }, {}, true);
+    const V = '.rb-vp:not(.rb-vp-page) video', paused = () => p.$eval(V, (v) => v.paused);
+    const idle = () => p.$eval('.rb-vp', (w) => w.classList.contains('rb-vp-idle'));
+    const tap = async (q) => { const b = await p.locator(q).first().boundingBox(); await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(300); };
+    await tap('#s7 img'); await p.waitForFunction((q) => { const v = document.querySelector(q); return v && !v.paused; }, V, { timeout: 8000 });
+    await p.waitForFunction(() => document.querySelector('.rb-vp.rb-vp-idle'), null, { timeout: 6000 });
+    await tap(V); ok(!(await paused()) && !(await idle()), 'viewer on a phone: a tap shows the bar and the video keeps playing');
+    await tap('.rb-vp-btn'); ok(await paused(), 'viewer on a phone: the pause button pauses');
+    await tap(V); ok(await paused(), 'viewer on a phone: a tap on a paused video leaves it paused');
+    ok(!p.errs.length, 'viewer on a phone: no page errors ' + p.errs.join('\n'));
+  };
+  await desktop(); await mobile(); await viewer(); await viewerPhone();
   await browser.close();
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
