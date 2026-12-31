@@ -237,7 +237,7 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-counter-hint { display: inline-flex; align-items: center; gap: 6px; }
 .rb-counter-sep { width: 1px; height: 14px; background: var(--rb-line-glass-strong); }
-@media (max-width: 640px) { .rb-counter-hint.rb-opt { display: none; } }
+@media (max-width: 640px) { .rb-counter-hint.rb-opt, .rb-counter-sep:has(+ .rb-opt) { display: none; } }
 
 /* ---------- Toast ---------- */
 .rb-toast {

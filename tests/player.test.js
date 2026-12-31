@@ -138,6 +138,9 @@ const makeClip = async (browser) => {
     await tap(V); ok(!(await paused()) && !(await idle()), 'viewer on a phone: a tap shows the bar and the video keeps playing');
     await tap('.rb-vp-btn'); ok(await paused(), 'viewer on a phone: the pause button pauses');
     await tap(V); ok(await paused(), 'viewer on a phone: a tap on a paused video leaves it paused');
+    const c = await p.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), b = r('.rb-counter'), n = [...document.querySelectorAll('.rb-counter > *')].filter((x) => x.offsetWidth); return { all: n.map((x) => x.className), l: n[0].getBoundingClientRect().left - b.left, r: b.right - n[n.length - 1].getBoundingClientRect().right }; });
+    ok(!c.all.some((x) => /sep|hint/.test(x)) && Math.abs(c.l - c.r) < 1, 'viewer on a phone: the counter is only arrows and position, centered ' + JSON.stringify(c));
+    await p.screenshot({ path: path.join(SHOTS, 'viewer-phone.png') });
     ok(!p.errs.length, 'viewer on a phone: no page errors ' + p.errs.join('\n'));
   };
   await desktop(); await mobile(); await viewer(); await viewerPhone();

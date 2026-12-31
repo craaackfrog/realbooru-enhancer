@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.4
+// @version      1.61.5
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.4';
+  const VERSION = '1.61.5';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1516,7 +1516,7 @@ html.rb-reduce-motion .rb-sharpen { animation: none; }
 }
 .rb-counter-hint { display: inline-flex; align-items: center; gap: 6px; }
 .rb-counter-sep { width: 1px; height: 14px; background: var(--rb-line-glass-strong); }
-@media (max-width: 640px) { .rb-counter-hint.rb-opt { display: none; } }
+@media (max-width: 640px) { .rb-counter-hint.rb-opt, .rb-counter-sep:has(+ .rb-opt) { display: none; } }
 
 /* ---------- Toast ---------- */
 .rb-toast {
@@ -1787,6 +1787,12 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 /* !important: on the live site the icon came out white, not in the accent. */
 .rb-pal-mode, .rb-pal-mode svg { color: var(--ds-accent) !important; }
 .rb-pal-mode { display: flex; flex: none; }
+.rb-pal-back {
+  width: 32px; height: 32px; margin-left: -8px; padding: 0; flex: none; border: 0; border-radius: 50%; background: transparent;
+  color: var(--ds-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
+}
+.rb-pal-back:hover, .rb-pal-back:focus-visible { background: color-mix(in srgb, var(--ds-accent) 22%, transparent); color: #fff; outline: none; }
+#rb-pal.inner .rb-pal-back { display: inline-flex; }
 #rb-pal-input::placeholder { color: var(--ds-text-5); }
 .rb-pal-prefixes { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--rb-line-1); }
 .rb-pal-prefixes[hidden] { display: none; }
@@ -2550,7 +2556,8 @@ html.rb-mobile.rb-site .rb-fav-eyebrow, html.rb-mobile.rb-site .rb-fav-hero { ma
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,
 html.rb-mobile .rb-edge,
-html.rb-mobile .rb-counter-hint { display: none !important; }
+html.rb-mobile .rb-counter-hint,
+html.rb-mobile .rb-counter-sep { display: none !important; }
 
 /* Palette entry point: an icon button in the header (no floating button) */
 html.rb-mobile .rb-hkbd {
@@ -2568,12 +2575,15 @@ html.rb-mobile .rb-pal-prefixes button { min-height: 36px; flex: none; }
 html.rb-mobile #rb-pal.drill .rb-pal-prefixes,
 html.rb-mobile #rb-pal.drill .rb-pal-mode,
 html.rb-mobile #rb-pal.drill #rb-pal-input { display: none; }
-.rb-pal-back, .rb-pal-x {
+.rb-pal-x {
   width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent;
-  color: var(--rb-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--rb-text-2); align-items: center; justify-content: center; cursor: pointer;
 }
 html.rb-mobile .rb-pal-x { display: inline-flex; }
+html.rb-mobile .rb-pal-back { width: 44px; height: 44px; margin-left: 0; }
 html.rb-mobile #rb-pal.drill .rb-pal-back { display: inline-flex; }
+html.rb-mobile #rb-pal.inner .rb-pal-mode { display: none; }
+html.rb-mobile #rb-pal.inner .ds-panel-head { padding-left: 6px; }
 html.rb-mobile #rb-pal.drill .ds-panel-head { justify-content: space-between; }
 html.rb-mobile .ds-row .ds-seg button { padding: 0 5px; }
 html.rb-mobile .ds-row:active { background: color-mix(in srgb, var(--rb-accent) 18%, transparent); }
@@ -2611,7 +2621,7 @@ html.rb-mobile .rb-btn-stack {
 }
 html.rb-mobile .rb-counter {
   bottom: max(18px, env(safe-area-inset-bottom));
-  padding: 8px 14px 8px 8px;
+  padding: 8px;
   font-size: 13px;
 }
 
@@ -9273,20 +9283,20 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.modeIco = backdrop.querySelector('#rb-pal-mode');
     PAL.foot = backdrop.querySelector('.ds-panel-foot');
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
+    const head = backdrop.querySelector('.ds-panel-head');
+    const back = el('button', 'rb-pal-back');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Back');
+    back.appendChild(iconNode('back', 18));
+    back.addEventListener('click', palBack);
+    head.prepend(back);
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
-      const head = backdrop.querySelector('.ds-panel-head');
-      const back = el('button', 'rb-pal-back');
-      back.type = 'button';
-      back.setAttribute('aria-label', 'Back');
-      back.appendChild(iconNode('back', 18));
-      back.addEventListener('click', palUndrill);
       const x = el('button', 'rb-pal-x');
       x.type = 'button';
       x.setAttribute('aria-label', 'Close palette');
       x.appendChild(iconNode('x', 18));
       x.addEventListener('click', closePalette);
-      head.prepend(back);
       head.appendChild(x);
     }
 
@@ -9449,6 +9459,15 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
+  }
+
+  // The Back button: closes a pane, then a settings page, then leaves the mode.
+  function palBack() {
+    if (palDrilled() && PAL.settingsView !== 'cfont') { palUndrill(); return; }
+    PAL.input.value = '';
+    if (PAL.settingsView && PAL.trail.some(([view]) => view)) leaveSettingsView();
+    else { openMode(''); renderPalette(false); }
+    focusPalInput();
   }
 
   // Name + stylesheet URL form for a custom font. Saves, applies, then returns to the picker.
@@ -9628,6 +9647,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.lastChip = chipLabel;
 
     PAL.prefixRow.hidden = !!(prefix || PAL.settingsView);
+    PAL.backdrop.querySelector('#rb-pal').classList.toggle('inner', PAL.prefixRow.hidden);
     PAL.prefixRow.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.prefix === prefix);
     });

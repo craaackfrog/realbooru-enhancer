@@ -36,20 +36,20 @@
     PAL.modeIco = backdrop.querySelector('#rb-pal-mode');
     PAL.foot = backdrop.querySelector('.ds-panel-foot');
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
+    const head = backdrop.querySelector('.ds-panel-head');
+    const back = el('button', 'rb-pal-back');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Back');
+    back.appendChild(iconNode('back', 18));
+    back.addEventListener('click', palBack);
+    head.prepend(back);
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
-      const head = backdrop.querySelector('.ds-panel-head');
-      const back = el('button', 'rb-pal-back');
-      back.type = 'button';
-      back.setAttribute('aria-label', 'Back');
-      back.appendChild(iconNode('back', 18));
-      back.addEventListener('click', palUndrill);
       const x = el('button', 'rb-pal-x');
       x.type = 'button';
       x.setAttribute('aria-label', 'Close palette');
       x.appendChild(iconNode('x', 18));
       x.addEventListener('click', closePalette);
-      head.prepend(back);
       head.appendChild(x);
     }
 
@@ -212,6 +212,15 @@
     box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
+  }
+
+  // The Back button: closes a pane, then a settings page, then leaves the mode.
+  function palBack() {
+    if (palDrilled() && PAL.settingsView !== 'cfont') { palUndrill(); return; }
+    PAL.input.value = '';
+    if (PAL.settingsView && PAL.trail.some(([view]) => view)) leaveSettingsView();
+    else { openMode(''); renderPalette(false); }
+    focusPalInput();
   }
 
   // Name + stylesheet URL form for a custom font. Saves, applies, then returns to the picker.
@@ -391,6 +400,7 @@
     PAL.lastChip = chipLabel;
 
     PAL.prefixRow.hidden = !!(prefix || PAL.settingsView);
+    PAL.backdrop.querySelector('#rb-pal').classList.toggle('inner', PAL.prefixRow.hidden);
     PAL.prefixRow.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.prefix === prefix);
     });

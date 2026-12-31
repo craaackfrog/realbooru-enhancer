@@ -80,7 +80,8 @@ html.rb-mobile.rb-site .rb-fav-eyebrow, html.rb-mobile.rb-site .rb-fav-hero { ma
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,
 html.rb-mobile .rb-edge,
-html.rb-mobile .rb-counter-hint { display: none !important; }
+html.rb-mobile .rb-counter-hint,
+html.rb-mobile .rb-counter-sep { display: none !important; }
 
 /* Palette entry point: an icon button in the header (no floating button) */
 html.rb-mobile .rb-hkbd {
@@ -98,12 +99,15 @@ html.rb-mobile .rb-pal-prefixes button { min-height: 36px; flex: none; }
 html.rb-mobile #rb-pal.drill .rb-pal-prefixes,
 html.rb-mobile #rb-pal.drill .rb-pal-mode,
 html.rb-mobile #rb-pal.drill #rb-pal-input { display: none; }
-.rb-pal-back, .rb-pal-x {
+.rb-pal-x {
   width: 44px; height: 44px; flex: none; border: 0; border-radius: 50%; background: transparent;
-  color: var(--rb-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--rb-text-2); align-items: center; justify-content: center; cursor: pointer;
 }
 html.rb-mobile .rb-pal-x { display: inline-flex; }
+html.rb-mobile .rb-pal-back { width: 44px; height: 44px; margin-left: 0; }
 html.rb-mobile #rb-pal.drill .rb-pal-back { display: inline-flex; }
+html.rb-mobile #rb-pal.inner .rb-pal-mode { display: none; }
+html.rb-mobile #rb-pal.inner .ds-panel-head { padding-left: 6px; }
 html.rb-mobile #rb-pal.drill .ds-panel-head { justify-content: space-between; }
 html.rb-mobile .ds-row .ds-seg button { padding: 0 5px; }
 html.rb-mobile .ds-row:active { background: color-mix(in srgb, var(--rb-accent) 18%, transparent); }
@@ -141,7 +145,7 @@ html.rb-mobile .rb-btn-stack {
 }
 html.rb-mobile .rb-counter {
   bottom: max(18px, env(safe-area-inset-bottom));
-  padding: 8px 14px 8px 8px;
+  padding: 8px;
   font-size: 13px;
 }
 

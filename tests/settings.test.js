@@ -89,6 +89,11 @@ const HTML = '<!doctype html><html><head><title>Realbooru</title></head><body><d
   await p.keyboard.press('Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(100); ok(await p.val('devToastMs') === 3200 && await p.val('accentColor') === '#f97316', 'the second press resets');
   ok(!p.errs.length, 'no errors ' + p.errs.join('\n'));
 
+  const d = await open(); await d.keyboard.press('Shift+Space'); await d.waitForTimeout(400);
+  const dBack = d.locator('.rb-pal-back'), dHome = () => d.locator('.rb-pal-prefixes').isVisible(); ok(!await dBack.isVisible(), 'no Back button outside a mode');
+  for (const k of ['/', '>', '*']) { await d.keyboard.type(k); await d.waitForTimeout(150); if (k === '>') await d.shot('palette-mode'); const was = await dHome(); await dBack.click(); ok(!was && await dHome(), `one click leaves ${k}`); }
+  await d.keyboard.type('>'); await d.keyboard.press('Backspace'); ok(await dHome(), 'Backspace in the empty box still leaves a mode, and the focus came back');
+
   const old = await open({}, { fxSat: false, devSkyEvents: 'often' });
   await old.keyboard.press('Shift+Space'); await old.keyboard.type('>satellite');
   ok(await old.row('Satellite').locator('[aria-pressed="true"]').textContent() === 'Off', 'a satellite switched off by an older build stays off');
@@ -102,10 +107,13 @@ const HTML = '<!doctype html><html><head><title>Realbooru</title></head><body><d
   ok(!await typing(), 'phone: opening the palette keeps the keyboard closed');
   await field.tap(); ok(await typing(), 'phone: a tap on the field opens it');
   await pick('/').tap(); await m.waitForTimeout(100); ok(!await typing(), 'phone: picking a mode closes it');
-  const leave = async () => { await field.tap(); await m.keyboard.press('Backspace'); };
+  const back = m.locator('.rb-pal-back'), leave = async () => { await back.tap(); await m.waitForTimeout(100); };
   await reopen(); await leave(); await pick('>').tap(); await m.waitForTimeout(400); ok(!await typing(), 'phone: still closed in a mode, after it was used once');
-  await reopen(); await leave(); await reopen();
+  await m.shot('palette-mode-phone');
+  await leave(); ok(await pick('/').isVisible() && !await back.isVisible() && !await typing(), 'phone: one tap on Back leaves the mode, keyboard closed');
   await m.row('Settings').tap(); await m.shot('settings-phone'); ok(!await typing(), 'phone: closed in Settings');
+  await leave(); ok(await pick('/').isVisible(), 'phone: one tap on Back leaves Settings'); await m.row('Settings').tap(); await m.waitForTimeout(300);
+  await m.row('Logo font').tap(); await m.waitForTimeout(300); await leave(); ok((await m.titles()).includes('Accent color'), 'phone: Back on a font page returns to Settings');
   const sw = m.row('Site theme').or(m.row('Favorite badges')).first().locator('.ds-switch'); await sw.scrollIntoViewIfNeeded(); await sw.tap(); await m.waitForTimeout(200); ok(!await typing(), 'phone: closed after a switch is flipped');
   ok(await m.$$eval('.ds-row-end > *', (l) => l.every((n) => n.getBoundingClientRect().right <= 360)), 'the controls fit on a phone');
   const cut = await m.$$eval('.ds-row-title', (l) => l.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent)); ok(!cut.length, 'no title is cut off on a phone: ' + cut);

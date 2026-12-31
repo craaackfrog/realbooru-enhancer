@@ -3,6 +3,12 @@
 /* !important: on the live site the icon came out white, not in the accent. */
 .rb-pal-mode, .rb-pal-mode svg { color: var(--ds-accent) !important; }
 .rb-pal-mode { display: flex; flex: none; }
+.rb-pal-back {
+  width: 32px; height: 32px; margin-left: -8px; padding: 0; flex: none; border: 0; border-radius: 50%; background: transparent;
+  color: var(--ds-text-2); display: none; align-items: center; justify-content: center; cursor: pointer;
+}
+.rb-pal-back:hover, .rb-pal-back:focus-visible { background: color-mix(in srgb, var(--ds-accent) 22%, transparent); color: #fff; outline: none; }
+#rb-pal.inner .rb-pal-back { display: inline-flex; }
 #rb-pal-input::placeholder { color: var(--ds-text-5); }
 .rb-pal-prefixes { display: flex; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--rb-line-1); }
 .rb-pal-prefixes[hidden] { display: none; }
