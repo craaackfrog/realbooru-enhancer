@@ -84,5 +84,6 @@
     if (on) fitInfo();
     VIEW.info.setAttribute('aria-hidden', on ? 'false' : 'true');
     if (on) renderInfo();
+    syncBack();
   }
 

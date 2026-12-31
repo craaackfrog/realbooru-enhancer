@@ -100,6 +100,7 @@
     VIEW.backdrop.classList.add('open');
     showViewerItem();
     if (settings.showInsults) showInsult();
+    syncBack();
   }
 
   function closeViewer() {
@@ -126,6 +127,14 @@
         VIEW.media = null;
       }
     }, 320);
+    syncBack();
+  }
+
+  // Back one page: a viewer opened from the palette returns to it with its state intact.
+  function leaveViewer() {
+    const back = VIEW.returnToPalette;
+    closeViewer();
+    if (back) openPalette();
   }
 
   // The nav bar fades after a pause, and comes back on any move or key.
@@ -266,10 +275,7 @@
     pressKey(e.key);
     if (e.key === 'Escape') {
       consume(e);
-      // Back one page: a viewer opened from the palette returns to it with its state intact.
-      const back = VIEW.returnToPalette;
-      closeViewer();
-      if (back) openPalette();
+      leaveViewer();
       return;
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {

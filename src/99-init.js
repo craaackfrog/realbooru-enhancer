@@ -81,6 +81,7 @@
       document.querySelectorAll('.rb-tag-link.show').forEach((c) => { if (!c.contains(e.target)) c.classList.remove('show'); });
     }, true);
     window.addEventListener('keydown', onKeyDown, true);
+    setupBack();
     new MutationObserver(onMutations).observe(document.body, { childList: true, subtree: true });
     console.log('Realbooru Enhancer ' + VERSION + ' loaded');
   }

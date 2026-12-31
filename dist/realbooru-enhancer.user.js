@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.5
+// @version      1.62.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.5';
+  const VERSION = '1.62.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -3481,6 +3481,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (on) fitInfo();
     VIEW.info.setAttribute('aria-hidden', on ? 'false' : 'true');
     if (on) renderInfo();
+    syncBack();
   }
 
   // Starred tags: canonical names (underscores, lowercase), kept in the order they were starred.
@@ -6012,6 +6013,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     VIEW.backdrop.classList.add('open');
     showViewerItem();
     if (settings.showInsults) showInsult();
+    syncBack();
   }
 
   function closeViewer() {
@@ -6038,6 +6040,14 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         VIEW.media = null;
       }
     }, 320);
+    syncBack();
+  }
+
+  // Back one page: a viewer opened from the palette returns to it with its state intact.
+  function leaveViewer() {
+    const back = VIEW.returnToPalette;
+    closeViewer();
+    if (back) openPalette();
   }
 
   // The nav bar fades after a pause, and comes back on any move or key.
@@ -6178,10 +6188,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     pressKey(e.key);
     if (e.key === 'Escape') {
       consume(e);
-      // Back one page: a viewer opened from the palette returns to it with its state intact.
-      const back = VIEW.returnToPalette;
-      closeViewer();
-      if (back) openPalette();
+      leaveViewer();
       return;
     }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
@@ -6210,6 +6217,67 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       toggleInfo();
       return;
     }
+  }
+
+  /* ==========================================================================
+   * browser back (1.62.0): the back gesture, key or button closes what is open before it leaves the page.
+   * Each open layer (viewer, its info sheet, palette, palette mode, settings page) has one history entry.
+   * The entry is added on the tap that opens the layer: Chrome skips entries added without one.
+   * ======================================================================== */
+  const BACK = { n: 0, popping: false, timer: 0, leaving: false };
+
+  const infoSheetOpen = () => MOBILE && VIEW.open && VIEW.backdrop.classList.contains('rb-info-open');
+
+  function backDepth() {
+    let n = VIEW.open ? 1 : 0;
+    if (infoSheetOpen()) n++;
+    if (PAL.open || (VIEW.open && VIEW.returnToPalette)) n += 1 + palDepth();
+    return n;
+  }
+
+  function backStep() {
+    if (infoSheetOpen()) toggleInfo();
+    else if (VIEW.open) leaveViewer();
+    else if (palDepth()) palBack();
+    else closePalette();
+  }
+
+  // Call after a layer opens or closes.
+  function syncBack() {
+    if (BACK.popping) return;
+    const want = backDepth();
+    while (BACK.n < want) {
+      // The page behind stays where it is when an entry goes away.
+      if (!BACK.n) history.scrollRestoration = 'manual';
+      BACK.n++;
+      history.pushState({ rbBack: BACK.n }, '');
+      history.scrollRestoration = 'auto';
+    }
+    clearTimeout(BACK.timer);
+    // Later, so one layer can replace another, and so it never cancels a link that closes a layer.
+    if (BACK.n > want) BACK.timer = setTimeout(dropBack, 60);
+  }
+
+  function dropBack() {
+    const extra = BACK.n - backDepth();
+    if (extra <= 0 || BACK.leaving || BACK.popping) return;
+    BACK.popping = true;
+    history.go(-extra);
+  }
+
+  function setupBack() {
+    window.addEventListener('beforeunload', () => { BACK.leaving = true; });
+    window.addEventListener('pageshow', () => { BACK.leaving = false; });
+    window.addEventListener('popstate', (e) => {
+      BACK.n = (e.state && e.state.rbBack) || 0;
+      if (BACK.popping) BACK.popping = false;
+      else for (let i = backDepth(); i > BACK.n; i--) backStep();
+      syncBack();
+      if (!BACK.n) setTimeout(() => { if (!BACK.n) history.scrollRestoration = 'auto'; }, 100);
+    });
+    // A reload keeps the entries but closes the layers.
+    BACK.n = (history.state && history.state.rbBack) || 0;
+    syncBack();
   }
 
   /* ==========================================================================
@@ -9452,6 +9520,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.input.readOnly = true; // keep the keyboard down while a pane is open
     PAL.input.blur();
     requestAnimationFrame(() => renderDetail(row));
+    syncBack();
   }
   function palUndrill() {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
@@ -9459,6 +9528,13 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
+    syncBack();
+  }
+
+  // How many times Back works before the palette is on its first page.
+  function palDepth() {
+    const pane = palDrilled() && PAL.settingsView !== 'cfont' ? 1 : 0;
+    return pane + (PAL.settingsView ? PAL.trail.filter(([view]) => view).length : 0) + (PAL.mode || PAL.settingsView ? 1 : 0);
   }
 
   // The Back button: closes a pane, then a settings page, then leaves the mode.
@@ -9728,6 +9804,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     placeHl();
     list.scrollTop = scroll;
     if (!MOBILE || palDrilled()) renderDetail(PAL.rows[PAL.index] || null);
+    syncBack();
   }
 
   // The one control of a row. A changed switch or segment starts at its old value and slides.
@@ -9949,6 +10026,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');
     if (PAL.input) PAL.input.blur();
+    syncBack();
   }
 
   /* ==========================================================================
@@ -10824,6 +10902,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       document.querySelectorAll('.rb-tag-link.show').forEach((c) => { if (!c.contains(e.target)) c.classList.remove('show'); });
     }, true);
     window.addEventListener('keydown', onKeyDown, true);
+    setupBack();
     new MutationObserver(onMutations).observe(document.body, { childList: true, subtree: true });
     console.log('Realbooru Enhancer ' + VERSION + ' loaded');
   }

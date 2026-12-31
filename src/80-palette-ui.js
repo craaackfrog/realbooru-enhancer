@@ -205,6 +205,7 @@
     PAL.input.readOnly = true; // keep the keyboard down while a pane is open
     PAL.input.blur();
     requestAnimationFrame(() => renderDetail(row));
+    syncBack();
   }
   function palUndrill() {
     const box = PAL.backdrop && PAL.backdrop.querySelector('#rb-pal');
@@ -212,6 +213,13 @@
     box.classList.remove('drill');
     PAL.input.readOnly = false;
     PAL.detail.textContent = '';
+    syncBack();
+  }
+
+  // How many times Back works before the palette is on its first page.
+  function palDepth() {
+    const pane = palDrilled() && PAL.settingsView !== 'cfont' ? 1 : 0;
+    return pane + (PAL.settingsView ? PAL.trail.filter(([view]) => view).length : 0) + (PAL.mode || PAL.settingsView ? 1 : 0);
   }
 
   // The Back button: closes a pane, then a settings page, then leaves the mode.
@@ -481,6 +489,7 @@
     placeHl();
     list.scrollTop = scroll;
     if (!MOBILE || palDrilled()) renderDetail(PAL.rows[PAL.index] || null);
+    syncBack();
   }
 
   // The one control of a row. A changed switch or segment starts at its old value and slides.
@@ -702,5 +711,6 @@
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');
     if (PAL.input) PAL.input.blur();
+    syncBack();
   }
 
