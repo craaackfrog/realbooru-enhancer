@@ -1,6 +1,25 @@
   /* ==========================================================================
    * init
    * ======================================================================== */
+  // Phones: the site leaves empty space above the search bar of Posts. Pull the bar up to where For you has it.
+  function alignPhoneSearch() {
+    const hdr = document.querySelector('.rb-hdr');
+    const form = document.querySelector('.content form[action*="page=search"], body > form[action*="page=search"], .container-fluid form[action*="page=search"]');
+    if (!MOBILE || !hdr || !form || FEED.on || !/[?&]s=list/.test(location.search)) return;
+    for (let n = form; n && n !== document.body; n = n.parentElement) {
+      for (let s = n.previousElementSibling; s; s = s.previousElementSibling) {
+        // Real content above the bar stays above it.
+        if (s !== hdr && s.offsetHeight && (s.innerText.trim() || s.querySelector('img, iframe, input'))) return;
+      }
+    }
+    form.style.marginTop = '';
+    // Both are sticky: measure them where they sit in the page, not where they stick.
+    const top = (n) => { n.style.position = 'static'; const y = n.getBoundingClientRect().top; n.style.position = ''; return y; };
+    const want = parseFloat(getComputedStyle(form).marginTop);
+    const extra = top(form) - top(hdr) - hdr.offsetHeight - want;
+    if (extra > 0) form.style.marginTop = want - extra + 'px';
+  }
+
   function init() {
     window.addEventListener('keydown', panicKey, true);
     window.addEventListener('keyup', panicKey, true);
@@ -14,6 +33,8 @@
     bindTips();
     buildFeedPage();
     buildHeader();
+    alignPhoneSearch();
+    window.addEventListener('load', alignPhoneSearch);
     enhanceSidebar();
     enhancePost();
     enhancePostVideo();

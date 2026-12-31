@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.2
+// @version      1.61.3
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.2';
+  const VERSION = '1.61.3';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -2543,7 +2543,10 @@ html.rb-mobile {
 }
 /* 1.55.1: Favorites on phones use two equal columns, like the other grids */
 html.rb-mobile.rb-site .rb-fav-hero { row-gap: 10px; }
-html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+/* Same side margins as For you, whatever padding the site puts around the page */
+html.rb-mobile.rb-site .rb-fav-wrap { width: 100vw; max-width: none; margin-left: calc(50% - 50vw); box-sizing: border-box; padding: 12px 6px 48px; }
+html.rb-mobile.rb-site .rb-fav-eyebrow, html.rb-mobile.rb-site .rb-fav-hero { margin-left: 4px; margin-right: 4px; }
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,
 html.rb-mobile .rb-edge,
@@ -10726,6 +10729,25 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   /* ==========================================================================
    * init
    * ======================================================================== */
+  // Phones: the site leaves empty space above the search bar of Posts. Pull the bar up to where For you has it.
+  function alignPhoneSearch() {
+    const hdr = document.querySelector('.rb-hdr');
+    const form = document.querySelector('.content form[action*="page=search"], body > form[action*="page=search"], .container-fluid form[action*="page=search"]');
+    if (!MOBILE || !hdr || !form || FEED.on || !/[?&]s=list/.test(location.search)) return;
+    for (let n = form; n && n !== document.body; n = n.parentElement) {
+      for (let s = n.previousElementSibling; s; s = s.previousElementSibling) {
+        // Real content above the bar stays above it.
+        if (s !== hdr && s.offsetHeight && (s.innerText.trim() || s.querySelector('img, iframe, input'))) return;
+      }
+    }
+    form.style.marginTop = '';
+    // Both are sticky: measure them where they sit in the page, not where they stick.
+    const top = (n) => { n.style.position = 'static'; const y = n.getBoundingClientRect().top; n.style.position = ''; return y; };
+    const want = parseFloat(getComputedStyle(form).marginTop);
+    const extra = top(form) - top(hdr) - hdr.offsetHeight - want;
+    if (extra > 0) form.style.marginTop = want - extra + 'px';
+  }
+
   function init() {
     window.addEventListener('keydown', panicKey, true);
     window.addEventListener('keyup', panicKey, true);
@@ -10739,6 +10761,8 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     bindTips();
     buildFeedPage();
     buildHeader();
+    alignPhoneSearch();
+    window.addEventListener('load', alignPhoneSearch);
     enhanceSidebar();
     enhancePost();
     enhancePostVideo();

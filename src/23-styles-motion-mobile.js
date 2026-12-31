@@ -73,7 +73,10 @@ html.rb-mobile {
 }
 /* 1.55.1: Favorites on phones use two equal columns, like the other grids */
 html.rb-mobile.rb-site .rb-fav-hero { row-gap: 10px; }
-html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.rb-mobile.rb-site .rb-fav-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+/* Same side margins as For you, whatever padding the site puts around the page */
+html.rb-mobile.rb-site .rb-fav-wrap { width: 100vw; max-width: none; margin-left: calc(50% - 50vw); box-sizing: border-box; padding: 12px 6px 48px; }
+html.rb-mobile.rb-site .rb-fav-eyebrow, html.rb-mobile.rb-site .rb-fav-hero { margin-left: 4px; margin-right: 4px; }
 /* Edge-hover panels and keyboard hints make no sense on touch */
 html.rb-mobile .rb-vmute,
 html.rb-mobile .rb-edge,
