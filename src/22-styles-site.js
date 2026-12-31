@@ -495,7 +495,7 @@ html.rb-site .rb-fav-grid {
 }
 /* 1.55.0: the grid sizes rows from tiles only. Tiles are fixed 4:5 boxes and stray children cannot add height. */
 html.rb-site .rb-fav-grid { align-items: start; grid-auto-rows: min-content; }
-html.rb-site .rb-fav-grid > :not(span.thumb) { display: none !important; }
+html.rb-site .rb-fav-grid > :not(span.thumb, #rb-scroll-sentinel) { display: none !important; } /* hidden, the sentinel never loads a page */
 html.rb-site .rb-fav-grid > span.thumb { contain: size layout; }
 html.rb-site .rb-fav-grid > span.thumb {
   position: relative; display: block; float: none; width: auto; height: auto; aspect-ratio: 4 / 5;

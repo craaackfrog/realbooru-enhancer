@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.63.1
+// @version      1.63.2
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.63.1';
+  const VERSION = '1.63.2';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -2452,7 +2452,7 @@ html.rb-site .rb-fav-grid {
 }
 /* 1.55.0: the grid sizes rows from tiles only. Tiles are fixed 4:5 boxes and stray children cannot add height. */
 html.rb-site .rb-fav-grid { align-items: start; grid-auto-rows: min-content; }
-html.rb-site .rb-fav-grid > :not(span.thumb) { display: none !important; }
+html.rb-site .rb-fav-grid > :not(span.thumb, #rb-scroll-sentinel) { display: none !important; } /* hidden, the sentinel never loads a page */
 html.rb-site .rb-fav-grid > span.thumb { contain: size layout; }
 html.rb-site .rb-fav-grid > span.thumb {
   position: relative; display: block; float: none; width: auto; height: auto; aspect-ratio: 4 / 5;
@@ -7103,7 +7103,9 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
           : await fetchListPage(SCROLL.tags, pid);
       }
 
-      const nodes = parseThumbsFromHtml(html);
+      let nodes = parseThumbsFromHtml(html);
+      // A repeated page means the list has ended.
+      if (SCROLL.mode === 'favs') nodes = nodes.filter((n) => { const a = n.querySelector('a[id]'); return !a || !document.getElementById(a.id); });
       if (!nodes.length) {
         SCROLL.hasMore = false;
         return [];
@@ -7148,6 +7150,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
             : fetchListPage(SCROLL.tags, next)).catch(() => null),
         };
       }
+      // Observed again, so it fires again if the new rows did not push it out of reach (a big screen, a short page).
+      if (SCROLL.hasMore && sen && SCROLL.observer) { SCROLL.observer.unobserve(sen); SCROLL.observer.observe(sen); }
       if (!opts.silent) showToast('Loaded ' + added.length + ' more posts.', 'neutral');
       return added.filter((t) => t.id);
     } catch (e) {

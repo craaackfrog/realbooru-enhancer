@@ -106,7 +106,9 @@
           : await fetchListPage(SCROLL.tags, pid);
       }
 
-      const nodes = parseThumbsFromHtml(html);
+      let nodes = parseThumbsFromHtml(html);
+      // A repeated page means the list has ended.
+      if (SCROLL.mode === 'favs') nodes = nodes.filter((n) => { const a = n.querySelector('a[id]'); return !a || !document.getElementById(a.id); });
       if (!nodes.length) {
         SCROLL.hasMore = false;
         return [];
@@ -151,6 +153,8 @@
             : fetchListPage(SCROLL.tags, next)).catch(() => null),
         };
       }
+      // Observed again, so it fires again if the new rows did not push it out of reach (a big screen, a short page).
+      if (SCROLL.hasMore && sen && SCROLL.observer) { SCROLL.observer.unobserve(sen); SCROLL.observer.observe(sen); }
       if (!opts.silent) showToast('Loaded ' + added.length + ' more posts.', 'neutral');
       return added.filter((t) => t.id);
     } catch (e) {
