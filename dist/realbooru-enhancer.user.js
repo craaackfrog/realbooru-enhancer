@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.63.0
+// @version      1.63.1
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.63.0';
+  const VERSION = '1.63.1';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -5434,6 +5434,26 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     return p.get('page') === 'favorites' && p.get('s') === 'view';
   }
 
+  // More digs: any favorite with a matching tag puts one line of the group in the draw.
+  const FAV_DIGS = [
+    [/^(drinking_cum|gokkun|cum_in_nose|cum_out_of_nose|throatpie|throatpie_invitation|no_gag_reflex|gangbang_creampie)$/,
+      'Your favorite fantasy ends with cum dripping from both nostrils.',
+      'You get harder imagining a throat that never gags once.',
+      'Overflowing loads rank higher than plot in your private ranking.'],
+    [/^(fleshlight|fleshlight_insertion|horsecock_dildo)$/,
+      'Your fleshlight has logged more hours than any real relationship.',
+      'Horse cock size lives rent-free in your head every night.',
+      'You fantasize about toys that could rearrange your insides.'],
+    [/^(top_heavy|stretch_marks|mature_female|pregnant|lactation)$/,
+      'Stretch marks and heavy tits outrank smooth skin in your head.',
+      'You get off harder to milk than most people do to faces.',
+      'Pregnant curves trigger more bookmarks than any other body type.'],
+    [/^(maga_hat|israeli|jewish|muslim)$/,
+      'Your kink folder mixes MAGA hats with religious symbols freely.',
+      'Faith and flags somehow both make the fantasy cut for you.',
+      'You star the oddest political and religious combinations without blinking.'],
+  ];
+
   // Sassy one-liner from tag counts. Prefers scanned full tags (rb_fav_tags),
   // falls back to thumbnail titles. Fetish digs + contrast; no raw tag injection.
   function favSassyLine(items) {
@@ -5478,7 +5498,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         'Black cock shrine. You’re not browsing — you’re auditioning.',
         'Interracial folder this deep means one thing: you fantasize about being used.',
         'You didn’t favorite these for the plot. You want to choke on it.',
-        bbcN >= 8 ? (pct(bbcN) + '% of this shrine is black cock. Say it out loud.') : null
+        'Your brain treats dark skin like a required filter setting.',
+        'Half your fantasies start with the same melanin preference.',
+        'You scroll past pale cock the way most people skip ads.',
+        bbcN >= 8 ? (pct(bbcN) + '% of this shrine is black cock.') : null
       );
     }
     const dickN = postsWith(/huge_penis|big_penis|massive_penis|gigantic_penis|huge_cock|big_dick|big_cock/);
@@ -5496,8 +5519,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (pregN >= 1) {
       one(
         'Pregnant porn in the stack. Breeding kink with no one to breed you.',
-        'Knocked-up women and an empty bed. Pathetic combination.',
-        'You get off on full bellies. Say it. Don’t hide behind “aesthetics.”',
+        'Knocked-up women and an empty bed.',
+        'You get off on full bellies. Don’t hide behind “aesthetics.”',
         pregN >= 4
           ? 'Pregnant women. Multiple. How depraved do you need this to get?'
           : 'Into pregnant women? How depraved…'
@@ -5519,7 +5542,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       one(
         'Femboys saved like a shopping list. We know what you’d do.',
         'Trap folder growing. Straight is doing a lot of work in your bio.',
-        'You don’t “appreciate androgyny.” You want to fuck boys in skirts.',
+        'You don’t “appreciate androgyny.” You want to fuck men in skirts.',
         femN >= 4
           ? 'Femboys all over the list. The “it’s just a phase” defense expired.'
           : 'Femboys in the collection. Bold of you.'
@@ -5529,10 +5552,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (transN >= 1) {
       one(
         'Trans tags stacked. Curiosity expired a long time ago.',
-        'You keep coming back to dickgirl posts. Own the urge.',
+        'You keep coming back to dickgirl posts.',
         'This isn’t allyship. It’s a fetish folder with better PR.',
         transN >= 5
-          ? 'Trans tags keep piling up. Own it.'
+          ? 'Trans tags keep piling up.'
           : 'Trans favorites in the mix. Not exactly subtle.'
       );
     }
@@ -5570,7 +5593,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     if (has(/hairy_pussy|pubic_hair|(^|_)bush(_|$)|hairy_anus/, 2)) {
       one(
         'Hairy pussy on purpose. You’re not refined — you’re feral.',
-        'Bush favorites. Natural, sure. Still pathetic.',
+        'Bush favorites. Natural, sure.',
         'Hairy pussy keeps showing up. Natural selection, or a type?'
       );
     }
@@ -5601,6 +5624,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         'Mostly video. Commitment to the bit.'
       );
     }
+
+    FAV_DIGS.forEach(([re, ...digs]) => { if (has(re)) one(...digs); });
 
     // --- contrast ---
     const soft = postsWith(/non-nude|sfw|clothed|cute|selfie/);
