@@ -455,7 +455,9 @@
           });
           setTimeout(() => { if (input) { input.focus(); input.select(); } }, 0);
         } else {
-          text.append(el('b', null, SKY.sug.name + '?'), el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), el('i', null, skyNote(sug.tags, sug.n)));
+          const tagLine = el('div', 'rb-sky-ask-line');
+          tagLine.append(el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), searchAll(sug.tags));
+          text.append(el('b', null, SKY.sug.name + '?'), tagLine, el('i', null, skyNote(sug.tags, sug.n)));
         }
         const other = pill('', ' ico', () => {
           const [name, turn] = freeSkyName(sug.tags, new Set([...clusters.map((cl) => cl.label), SKY.sug.name]), SKY.sug.turn + 1);
@@ -555,6 +557,16 @@
       });
       input.addEventListener('blur', () => done(true));
     };
+    // One search for the posts that carry every tag of a constellation.
+    function searchAll(tags) {
+      const b = el('button', 'rb-sky-mini rb-sky-search');
+      b.type = 'button';
+      setTip(b, 'Search all ' + tags.length + ' tags together');
+      b.setAttribute('aria-label', 'Search all ' + tags.length + ' tags together');
+      b.appendChild(iconNode('search', 14));
+      b.addEventListener('click', () => openTag(tags.join(' ')));
+      return b;
+    }
     const showClusterTip = (cl) => {
       tip.replaceChildren();
       const label = el('button', 'rb-sky-name' + (cl.isAuto ? ' rb-sky-muted' : ''), cl.label);
@@ -573,7 +585,7 @@
         renameSkyRow(tags[0], name);
         showClusterTip(cl);
       });
-      tip.append(label, other);
+      tip.append(label, other, searchAll(cl.members.map((st) => st.n)));
       const up = cl.bot > h * 0.78;
       tip.style.left = clampTo(cl.cx, 130, w - 130) + 'px';
       tip.style.top = (up ? cl.top : cl.bot + 8) + 'px';

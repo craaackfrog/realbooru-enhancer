@@ -585,7 +585,9 @@
     if (!query) return;
     pushSearchHistory(query);
     if (!PAL.open) openPalette();
-    PAL.mode = '';
+    // Out of the Sky, Taste or a settings page: they would stay in front of the results.
+    openMode('');
+    if (MOBILE) palUndrill();
     PAL.input.value = query;
     PAL.index = 0;
     renderPalette(false);

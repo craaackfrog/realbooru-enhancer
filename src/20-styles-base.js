@@ -471,6 +471,11 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-wrap.focused .rb-sky-ask { opacity: 0; visibility: hidden; }
 .rb-sky-ask-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
 .rb-sky-ask-text b { font-size: 15px; font-weight: 650; color: #fff; }
+/* The button is taller than the line; the margins keep the bar's height. */
+.rb-sky-ask-line { display: flex; align-items: center; gap: 4px; }
+.rb-sky-ask-line .rb-sky-mini { margin: -5px 0; color: var(--ds-text-1); }
+html.rb-mobile .rb-sky-ask-line { justify-content: space-between; }
+html.rb-mobile .rb-sky-ask-line .rb-sky-mini { margin: -8px -4px -8px 0; }
 .rb-sky-ask-tags { color: var(--ds-text-1); }
 .rb-sky-ask-text i { font-style: normal; }
 .rb-sky-ask .rb-sky-input { width: 100%; height: 34px; font-size: 14px; }

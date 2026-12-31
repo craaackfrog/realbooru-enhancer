@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.65.1
+// @version      1.66.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.65.1';
+  const VERSION = '1.66.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1755,6 +1755,11 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-wrap.focused .rb-sky-ask { opacity: 0; visibility: hidden; }
 .rb-sky-ask-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
 .rb-sky-ask-text b { font-size: 15px; font-weight: 650; color: #fff; }
+/* The button is taller than the line; the margins keep the bar's height. */
+.rb-sky-ask-line { display: flex; align-items: center; gap: 4px; }
+.rb-sky-ask-line .rb-sky-mini { margin: -5px 0; color: var(--ds-text-1); }
+html.rb-mobile .rb-sky-ask-line { justify-content: space-between; }
+html.rb-mobile .rb-sky-ask-line .rb-sky-mini { margin: -8px -4px -8px 0; }
 .rb-sky-ask-tags { color: var(--ds-text-1); }
 .rb-sky-ask-text i { font-style: normal; }
 .rb-sky-ask .rb-sky-input { width: 100%; height: 34px; font-size: 14px; }
@@ -4136,7 +4141,9 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
           });
           setTimeout(() => { if (input) { input.focus(); input.select(); } }, 0);
         } else {
-          text.append(el('b', null, SKY.sug.name + '?'), el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), el('i', null, skyNote(sug.tags, sug.n)));
+          const tagLine = el('div', 'rb-sky-ask-line');
+          tagLine.append(el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), searchAll(sug.tags));
+          text.append(el('b', null, SKY.sug.name + '?'), tagLine, el('i', null, skyNote(sug.tags, sug.n)));
         }
         const other = pill('', ' ico', () => {
           const [name, turn] = freeSkyName(sug.tags, new Set([...clusters.map((cl) => cl.label), SKY.sug.name]), SKY.sug.turn + 1);
@@ -4236,6 +4243,16 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       });
       input.addEventListener('blur', () => done(true));
     };
+    // One search for the posts that carry every tag of a constellation.
+    function searchAll(tags) {
+      const b = el('button', 'rb-sky-mini rb-sky-search');
+      b.type = 'button';
+      setTip(b, 'Search all ' + tags.length + ' tags together');
+      b.setAttribute('aria-label', 'Search all ' + tags.length + ' tags together');
+      b.appendChild(iconNode('search', 14));
+      b.addEventListener('click', () => openTag(tags.join(' ')));
+      return b;
+    }
     const showClusterTip = (cl) => {
       tip.replaceChildren();
       const label = el('button', 'rb-sky-name' + (cl.isAuto ? ' rb-sky-muted' : ''), cl.label);
@@ -4254,7 +4271,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         renameSkyRow(tags[0], name);
         showClusterTip(cl);
       });
-      tip.append(label, other);
+      tip.append(label, other, searchAll(cl.members.map((st) => st.n)));
       const up = cl.bot > h * 0.78;
       tip.style.left = clampTo(cl.cx, 130, w - 130) + 'px';
       tip.style.top = (up ? cl.top : cl.bot + 8) + 'px';
@@ -10824,7 +10841,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     if (!query) return;
     pushSearchHistory(query);
     if (!PAL.open) openPalette();
-    PAL.mode = '';
+    // Out of the Sky, Taste or a settings page: they would stay in front of the results.
+    openMode('');
+    if (MOBILE) palUndrill();
     PAL.input.value = query;
     PAL.index = 0;
     renderPalette(false);

@@ -108,7 +108,36 @@ const STORE = {
     ok(await p.evaluate(() => window.__S.skyStyle) === 'night', 'map: the setting switches back to Night');
   };
 
-  await Promise.all([sky(), off(), map()]);
+  // Every search from the Sky leaves it and shows the results, on a computer and on a phone.
+  const search = async () => {
+    const p = await open(), q = () => p.locator('#rb-pal-input').inputValue(), gone = async () => !(await p.locator('canvas.rb-sky').count());
+    await p.palette('Favorite Constellation'); await p.waitForTimeout(1200);
+    let b = await p.locator('canvas.rb-sky').boundingBox();
+    await p.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.8, { steps: 4 }); await p.waitForTimeout(300);
+    await p.locator('.rb-sky-tip .rb-sky-name').click(); await p.waitForTimeout(600);
+    await p.locator('.rb-sky-fbtn').first().click(); await p.waitForTimeout(400);
+    ok(await q() === 'violet' && await gone(), 'search: an open star searches its tag');
+    await p.keyboard.press('Escape'); await p.locator('.ds-row', { hasText: 'Favorite Constellation' }).click(); await p.waitForTimeout(1300); await p.shot('search-bar');
+    const tags = (await p.locator('.rb-sky-ask-tags').textContent()).split(', ').join(' ');
+    await p.locator('.rb-sky-ask .rb-sky-search').click(); await p.waitForTimeout(400);
+    ok(await q() === tags && await gone(), 'search: the suggestion searches all its tags: ' + tags);
+    await p.keyboard.press('Escape'); await p.locator('.ds-row', { hasText: 'Favorite Constellation' }).click(); await p.waitForTimeout(1300);
+    b = await p.locator('canvas.rb-sky').boundingBox();
+    await p.mouse.move(b.x + b.width * 0.25, b.y + b.height * 0.29, { steps: 4 }); await p.waitForTimeout(400); await p.shot('search-tip');
+    await p.locator('.rb-sky-tip.on .rb-sky-search').click(); await p.waitForTimeout(400);
+    ok((await q()).split(' ').sort().join() === 'glow,orange' && await gone(), 'search: a constellation searches all its tags');
+    ok(!p.errs.length, 'search: no errors ' + (p.errs[0] || ''));
+  };
+  const phone = async () => {
+    const p = await open({}, { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/140 Mobile Safari/537.36' });
+    await p.locator('[aria-label*="alette"]').first().tap(); await p.waitForTimeout(400);
+    await p.locator('.ds-row', { hasText: 'Favorite Constellation' }).tap(); await p.waitForTimeout(1800); await p.shot('search-phone');
+    await p.locator('.rb-sky-ask .rb-sky-search').tap(); await p.waitForTimeout(500);
+    ok(!(await p.locator('#rb-pal.drill').count()) && (await p.locator('#rb-pal-input').inputValue()).split(' ').length === 3, 'phone: the search leaves the Sky');
+    ok(!p.errs.length, 'phone: no errors ' + (p.errs[0] || ''));
+  };
+
+  await Promise.all([sky(), off(), map(), search(), phone()]);
   await browser.close();
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
