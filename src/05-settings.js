@@ -47,6 +47,7 @@
     shakeSensitivity: 'normal', // low | normal | high
     devMiniSize: 100, // percent of the default mini preview size
     devSkyEvents: 'rare', // off | rare | often
+    skySuggest: true,
     shakePopSound: true,
     // H and S keys.
     hideHeader: false,

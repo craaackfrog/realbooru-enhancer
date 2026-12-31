@@ -198,6 +198,7 @@
         ...desktop(setSwitch('drawerEnabled', 'upload', 'Upload drawer', 'Tag sets and autofill', 'Tag sets, a media list and autofill for uploads. Off, upload pages keep their own style.', { words: 'autofill' })),
       ]],
       ['Sky', [
+        setSwitch('skySuggest', 'constellation', 'Suggestions', 'New constellations', 'Tags that keep sharing your favorites show up as a dashed constellation, one at a time. Worked out on this device.', sky),
         setSlider('devDust', 'constellation', 'Dust', 'Background specks', 'How many specks the Sky draws. Lower is lighter on slow machines.', [0.25, 2, 0.25, '×'], sky),
         setSlider('devOrbitDots', 'constellation', 'Hover dots', 'Around a star', 'The dots that circle a star under the pointer.', [1, 8, 1, ''], sky),
         setSlider('devFocusPhotos', 'constellation', 'Focus photos', 'Around an open star', 'The most favorites that orbit a star once you click its name.', [4, 16, 1, ''], sky),

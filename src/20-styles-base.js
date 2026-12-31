@@ -453,6 +453,41 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-back { position: absolute; top: 14px; left: 14px; z-index: 2; opacity: 0; pointer-events: none; transition: opacity .3s, color .15s, background .15s; }
 .rb-sky-back.on { opacity: 1; pointer-events: auto; }
 
+/* Sky page: the list beside it, the suggestion bar, the summary */
+#rb-pal.sky .ds-panel-body { grid-template-columns: 320px 1fr; }
+.rb-sky-new { border-style: dashed; }
+.rb-sky-chart canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rb-sky-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; font-size: 13px; color: var(--ds-text-3); }
+.rb-sky-facts b { color: var(--ds-text-1); font-weight: 600; }
+.rb-sky-mini { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-text-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rb-sky-mini:hover, .rb-sky-mini:focus-visible { color: #fff; background: var(--ds-veil-3); outline: none; }
+.rb-sky-ask {
+  position: absolute; left: 50%; bottom: 18px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 10px 10px 18px; border-radius: 20px;
+  background: var(--ds-glass-menu); border: 1px solid var(--ds-line-glass-strong); box-shadow: 0 12px 34px rgba(0,0,0,.45); transition: opacity .25s;
+}
+.rb-sky-wrap.focused .rb-sky-ask { opacity: 0; visibility: hidden; }
+.rb-sky-ask-text { flex: 1 1 200px; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
+.rb-sky-ask-text b { font-size: 15px; font-weight: 650; color: #fff; }
+.rb-sky-ask-tags { color: var(--ds-text-1); }
+.rb-sky-ask-text i { font-style: normal; }
+.rb-sky-ask .rb-sky-input { width: 100%; height: 34px; font-size: 14px; }
+.rb-sky-ask-btns { display: flex; gap: 6px; }
+.rb-sky-pill {
+  height: 34px; padding: 0 14px; border: 1px solid var(--ds-line-glass-strong); border-radius: 999px; background: var(--ds-veil-2); color: #fff;
+  font: 600 13px/1 var(--rb-font); white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s;
+}
+.rb-sky-pill:hover, .rb-sky-pill:focus-visible { background: rgba(255,255,255,.18); outline: none; }
+.rb-sky-pill.on { background: var(--ds-accent-sel); border-color: var(--ds-accent-line); }
+.rb-sky-pill.on:hover { background: color-mix(in srgb, var(--ds-accent) 40%, transparent); }
+.rb-sky-pill.ico { width: 34px; padding: 0; }
+html.rb-mobile .rb-sky-ask { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; }
+html.rb-mobile .rb-sky-ask-btns { width: 100%; }
+html.rb-mobile .rb-sky-pill { height: 44px; flex: 1; padding: 0 8px; }
+html.rb-mobile .rb-sky-pill.ico { flex: none; width: 44px; }
+html.rb-mobile .rb-sky-ask .rb-sky-input { height: 44px; font-size: 16px; }
+html.rb-mobile .rb-sky-mini { width: 44px; height: 44px; }
+
 /* favorite constellation: fills the palette detail pane */
 .ds-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
 .rb-sky-wrap { position: absolute; inset: 0; background: #04050f; overflow: hidden; }
@@ -477,7 +512,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 }
 @keyframes rb-sky-hint { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
 .rb-sky-zoom {
-  position: absolute; right: 14px; bottom: 12px; padding: 3px 9px; border-radius: 999px; pointer-events: none;
+  position: absolute; right: 14px; top: 14px; padding: 3px 9px; border-radius: 999px; pointer-events: none;
   font: 600 11px/1.4 var(--rb-font); color: rgba(220,228,255,.85);
   background: rgba(10,12,26,.6); border: 1px solid rgba(255,255,255,.1);
   opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s var(--rb-ease);

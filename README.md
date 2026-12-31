@@ -57,7 +57,9 @@ Shake the pointer over a thumbnail for a larger preview. Videos and GIFs also pl
 
 ### Starred tags and the Sky
 
-The star on a tag adds it to your Sky, a map in the palette. Drop one star on another to link them into a constellation.
+The star on a tag adds it to your Sky, a map in the palette. Drop one star on another to link them into a constellation. The list beside the map jumps to any of them.
+
+Once you have a few favorites, the Sky also suggests constellations: tags that keep turning up together, drawn dashed, with a made-up name. Accept, rename or dismiss them. It is all worked out in your browser.
 
 <img src="docs/media/sky.webp" alt="Clip: dragging one star onto another in the Sky to link them" width="100%">
 

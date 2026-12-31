@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.63.2
+// @version      1.64.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.63.2';
+  const VERSION = '1.64.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -479,6 +479,7 @@ return { VERSION, CSS, el, footer, bindTips, hideTip, range, setRange, info };
     shakeSensitivity: 'normal', // low | normal | high
     devMiniSize: 100, // percent of the default mini preview size
     devSkyEvents: 'rare', // off | rare | often
+    skySuggest: true,
     shakePopSound: true,
     // H and S keys.
     hideHeader: false,
@@ -1735,6 +1736,41 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-back { position: absolute; top: 14px; left: 14px; z-index: 2; opacity: 0; pointer-events: none; transition: opacity .3s, color .15s, background .15s; }
 .rb-sky-back.on { opacity: 1; pointer-events: auto; }
 
+/* Sky page: the list beside it, the suggestion bar, the summary */
+#rb-pal.sky .ds-panel-body { grid-template-columns: 320px 1fr; }
+.rb-sky-new { border-style: dashed; }
+.rb-sky-chart canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
+.rb-sky-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; font-size: 13px; color: var(--ds-text-3); }
+.rb-sky-facts b { color: var(--ds-text-1); font-weight: 600; }
+.rb-sky-mini { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-text-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rb-sky-mini:hover, .rb-sky-mini:focus-visible { color: #fff; background: var(--ds-veil-3); outline: none; }
+.rb-sky-ask {
+  position: absolute; left: 50%; bottom: 18px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); box-sizing: border-box;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 10px 10px 18px; border-radius: 20px;
+  background: var(--ds-glass-menu); border: 1px solid var(--ds-line-glass-strong); box-shadow: 0 12px 34px rgba(0,0,0,.45); transition: opacity .25s;
+}
+.rb-sky-wrap.focused .rb-sky-ask { opacity: 0; visibility: hidden; }
+.rb-sky-ask-text { flex: 1 1 200px; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
+.rb-sky-ask-text b { font-size: 15px; font-weight: 650; color: #fff; }
+.rb-sky-ask-tags { color: var(--ds-text-1); }
+.rb-sky-ask-text i { font-style: normal; }
+.rb-sky-ask .rb-sky-input { width: 100%; height: 34px; font-size: 14px; }
+.rb-sky-ask-btns { display: flex; gap: 6px; }
+.rb-sky-pill {
+  height: 34px; padding: 0 14px; border: 1px solid var(--ds-line-glass-strong); border-radius: 999px; background: var(--ds-veil-2); color: #fff;
+  font: 600 13px/1 var(--rb-font); white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s;
+}
+.rb-sky-pill:hover, .rb-sky-pill:focus-visible { background: rgba(255,255,255,.18); outline: none; }
+.rb-sky-pill.on { background: var(--ds-accent-sel); border-color: var(--ds-accent-line); }
+.rb-sky-pill.on:hover { background: color-mix(in srgb, var(--ds-accent) 40%, transparent); }
+.rb-sky-pill.ico { width: 34px; padding: 0; }
+html.rb-mobile .rb-sky-ask { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; }
+html.rb-mobile .rb-sky-ask-btns { width: 100%; }
+html.rb-mobile .rb-sky-pill { height: 44px; flex: 1; padding: 0 8px; }
+html.rb-mobile .rb-sky-pill.ico { flex: none; width: 44px; }
+html.rb-mobile .rb-sky-ask .rb-sky-input { height: 44px; font-size: 16px; }
+html.rb-mobile .rb-sky-mini { width: 44px; height: 44px; }
+
 /* favorite constellation: fills the palette detail pane */
 .ds-detail.rb-pal-detail-sky { padding: 0; overflow: hidden; position: relative; }
 .rb-sky-wrap { position: absolute; inset: 0; background: #04050f; overflow: hidden; }
@@ -1759,7 +1795,7 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 }
 @keyframes rb-sky-hint { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
 .rb-sky-zoom {
-  position: absolute; right: 14px; bottom: 12px; padding: 3px 9px; border-radius: 999px; pointer-events: none;
+  position: absolute; right: 14px; top: 14px; padding: 3px 9px; border-radius: 999px; pointer-events: none;
   font: 600 11px/1.4 var(--rb-font); color: rgba(220,228,255,.85);
   background: rgba(10,12,26,.6); border: 1px solid rgba(255,255,255,.1);
   opacity: 0; transform: translateY(4px); transition: opacity .25s, transform .25s var(--rb-ease);
@@ -3699,7 +3735,6 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const r = seededRandom(hashStr(n) ^ 0x9e3779b9);
     return { ph: r() * 6.283, tint: ['#ffffff', '#e4ecff', '#fff1d6', '#ffd6ea'][Math.floor(r() * 4)] };
   }
-  // A constellation nobody named is called after its two most favorited tags.
   // The satellite sends "HELLO GOONER" in Morse (50 ms per unit, about 6 s). One click at a time.
   const MORSE = { H: '....', E: '.', L: '.-..', O: '---', G: '--.', N: '-.', R: '.-.' };
   let morseUntil = 0;
@@ -3748,13 +3783,6 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   const SKY_WORDS = { sat: 'sat' };
   const SKY_FX = ['sat'];
   const SKY_FX_LABELS = ['Satellite'];
-  const SKY_SUFFIX = ['Belt', 'Crown', 'Drift', 'Veil', 'Arc', 'Nebula'];
-  function autoConstellationName(members) {
-    const nice = (n) => n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    const top = [...members].sort((a, b) => (b.fav || 0) - (a.fav || 0) || a.n.localeCompare(b.n)).slice(0, 2);
-    const base = top.map((st) => nice(st.n)).join(' & ');
-    return members.length > 2 ? base + ' ' + SKY_SUFFIX[hashStr(members.map((m) => m.n).sort().join('|')) % SKY_SUFFIX.length] : base;
-  }
   function layoutStars(names, edgeKeys, fixed, pinned) {
     if (fixed) return names.map((n) => ({ n, nx: fixed.get(n)[0], ny: fixed.get(n)[1], ...starLook(n) }));
     const idx = new Map(names.map((n, i) => [n, i]));
@@ -3816,37 +3844,10 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     return m ? (m[1] || 'anon').slice(0, 28) + ' ' + m[2] + ':' + m[3] : x.trim().replace(/^at /, '').slice(0, 40);
   }
 
-  function renderSkyPane(d) {
-    const names = starTags();
-    const now = performance.now();
-    let fresh = 0;
-    // New stars arrive one after another instead of all at once.
-    names.forEach((n) => {
-      if (!SKY.seen.has(n)) { SKY.seen.add(n); SKY.grew.set(n, now + 250 + fresh++ * 160); }
-    });
-    d.classList.add('rb-pal-detail-sky');
-    const wrap = el('div', 'rb-sky-wrap');
-    const cv = el('canvas', 'rb-sky');
-    const tip = el('div', 'rb-sky-tip');
-    const zoomEl = el('div', 'rb-sky-zoom');
-    wrap.append(cv, tip, zoomEl);
-    if (!names.length) wrap.appendChild(el('div', 'rb-sky-hint', 'Star a tag to start your constellation'));
-    d.appendChild(wrap);
-
-    const ctx = cv.getContext('2d');
-    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const [ar, ag, ab] = hexToRgb(settings.accentColor);
-    const accRgb = [ar, ag, ab];
-    const acc = (a) => 'rgba(' + ar + ',' + ag + ',' + ab + ',' + a.toFixed(3) + ')';
-
-    const nameSet = new Set(names);
+  // The stars with their places and the constellations they form. Unnamed constellations get a generated name.
+  function skyModel() {
+    const names = starTags(), nameSet = new Set(names);
     const edgeKeys = starLinks().filter((k) => k.split('|').every((x) => nameSet.has(x)));
-    edgeKeys.forEach((k) => {
-      if (SKY.edgeSeen.has(k)) return;
-      SKY.edgeSeen.add(k);
-      const [a, b] = k.split('|');
-      SKY.edgeGrew.set(k, Math.max(now, SKY.grew.get(a) || 0, SKY.grew.get(b) || 0) + 300);
-    });
     // Unstarring only removes a star, so the rest stay where they are; a new star or link re-lays the sky.
     const prev = SKY.layout;
     const reuse = prev && names.every((n) => prev.pos.has(n)) && edgeKeys.every((k) => prev.edges.has(k));
@@ -3875,12 +3876,50 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       groups.get(r).push(st);
     });
     const saved = starNames();
+    const taken = new Set(Object.values(saved));
     const clusters = [...groups.values()].filter((g) => g.length > 1).map((members) => {
+      members.sort((a, b) => b.fav - a.fav || a.n.localeCompare(b.n));
       const named = members.find((st) => saved[st.n]);
-      const auto = autoConstellationName(members);
+      const auto = freeSkyName(members.map((st) => st.n), taken)[0];
+      taken.add(auto);
       return { members, label: named ? saved[named.n] : auto, auto, isAuto: !named, hk: 0, lk: 0, cx: 0, cy: 0, rad: 0, top: 0, bot: 0 };
     });
     edges.forEach((e) => { e.cl = clusters.find((c) => c.members.includes(e.a)) || null; });
+    return { stars, edgeKeys, edges, clusters };
+  }
+
+  function renderSkyPane(d) {
+    const names = starTags();
+    const now = performance.now();
+    let fresh = 0;
+    // New stars arrive one after another instead of all at once.
+    names.forEach((n) => {
+      if (!SKY.seen.has(n)) { SKY.seen.add(n); SKY.grew.set(n, now + 250 + fresh++ * 160); }
+    });
+    d.classList.add('rb-pal-detail-sky');
+    const wrap = el('div', 'rb-sky-wrap');
+    const cv = el('canvas', 'rb-sky');
+    const tip = el('div', 'rb-sky-tip');
+    const zoomEl = el('div', 'rb-sky-zoom');
+    wrap.append(cv, tip, zoomEl);
+    if (!names.length) wrap.appendChild(el('div', 'rb-sky-hint', 'Star a tag to start your constellation'));
+    d.appendChild(wrap);
+
+    const ctx = cv.getContext('2d');
+    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [ar, ag, ab] = hexToRgb(settings.accentColor);
+    const accRgb = [ar, ag, ab];
+    const acc = (a) => 'rgba(' + ar + ',' + ag + ',' + ab + ',' + a.toFixed(3) + ')';
+
+    const model = SKY.model || skyModel();
+    SKY.model = null;
+    const { stars, edgeKeys, edges, clusters } = model;
+    edgeKeys.forEach((k) => {
+      if (SKY.edgeSeen.has(k)) return;
+      SKY.edgeSeen.add(k);
+      const [a, b] = k.split('|');
+      SKY.edgeGrew.set(k, Math.max(now, SKY.grew.get(a) || 0, SKY.grew.get(b) || 0) + 300);
+    });
     const fontFam = window.getComputedStyle(wrap).fontFamily || 'system-ui';
 
     // Three depth layers of dust; nearer layers drift more when you pan and zoom.
@@ -3907,6 +3946,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     let orbitDown = -1, orbitHover = -1;
     let miniGeo = null, miniK = 0, miniDrag = false;
     let sat = null;
+    let pointed = null; // the constellation whose row is selected in the list
     let hideT = 0, drag = null, clDrag = null, starDrag = null, dropTarget = null, zoomT = 0, last = 0, nextShoot = now + 1800;
 
     // The still parts of the sky are painted once per size, not every frame.
@@ -3995,7 +4035,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     };
     const orbitAt = (x, y) => (focus ? focus.hit : []).findIndex((o) => o && Math.hypot(o.x - x, o.y - y) < o.r + 6);
     const clusterAt = (x, y) => clusters.find((cl) => Math.hypot(x - cl.cx, y - cl.cy) < cl.rad + 40) || null;
-    const hideTip = () => { hovered = null; hoveredCl = null; tip.classList.remove('on'); };
+    const hideTip = () => { hovered = null; hoveredCl = null; hoveredGhost = null; tip.classList.remove('on'); };
     const scheduleHide = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (!renaming) hideTip(); }, 450); };
     const showTip = (s) => {
       tip.replaceChildren();
@@ -4013,6 +4053,125 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       tip.classList.toggle('up', up);
       tip.classList.add('on');
     };
+    // The suggestion: faint stars on dashed lines, in the nearest empty spot, with one bar to answer it.
+    const sug = PAL.settingsView === 'sky' || MOBILE ? currentSuggestion() : null;
+    const ghosts = [];
+    let ghostLinks = [], hoveredGhost = null;
+    if (sug) {
+      const base = [w, h], ring = 78, gap = (x, y) => Math.min(1e4, ...stars.map((s) => Math.hypot(s.nx * base[0] - x, s.ny * base[1] - y)));
+      let spot = [w / 2, h / 2], best = Infinity;
+      for (let gx = -0.8; gx <= 1.8; gx += 0.08) {
+        for (let gy = -0.8; gy <= 1.8; gy += 0.08) {
+          const x = gx * w, y = gy * h, far = Math.hypot(x - w / 2, y - h * 0.42);
+          if (far < best && gap(x, y) > ring + 85) { best = far; spot = [x, y]; }
+        }
+      }
+      const rnd = seededRandom(hashStr(sug.tags.join('|')));
+      sug.tags.forEach((n, i) => {
+        const an = (i / sug.tags.length) * TAU - 2.2 + rnd() * 0.5, len = ring * (0.75 + rnd() * 0.45);
+        ghosts.push({ n, nx: (spot[0] + Math.cos(an) * len * 1.25) / w, ny: (spot[1] + Math.sin(an) * len) / h });
+      });
+      ghostLinks = suggestionLinks(sug.tags).map((k) => k.map((n) => ghosts.find((g) => g.n === n)));
+      wrap.appendChild(suggestionBar());
+    }
+    const ghostAt = (x, y) => (focus ? null : ghosts.find((g) => { const [px, py] = pos(g); return Math.hypot(px - x, py - y) < 18; }) || null);
+    const showGhostTip = (g) => {
+      tip.replaceChildren(el('span', 'rb-sky-name', g.n.replace(/_/g, ' ')));
+      const no = el('button', 'rb-sky-mini');
+      no.type = 'button';
+      setTip(no, 'Never suggest this tag');
+      no.appendChild(iconNode('x', 14));
+      no.addEventListener('click', () => { sugSkip('tags', g.n); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); });
+      tip.append(no);
+      const [px, py] = pos(g);
+      tip.style.left = clampTo(px, 110, w - 110) + 'px';
+      tip.style.top = py + 'px';
+      tip.style.setProperty('--bridge', '20px');
+      tip.classList.remove('up');
+      tip.classList.add('on');
+    };
+    function suggestionBar() {
+      const bar = el('div', 'rb-sky-ask'), text = el('div', 'rb-sky-ask-text'), btns = el('div', 'rb-sky-ask-btns');
+      const pill = (label, cls, fn) => { const b = el('button', 'rb-sky-pill' + cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
+      const setName = (name) => { SKY.sug.name = name; renameSkyRow(sug.tags[0], name); };
+      let input = null;
+      const accept = () => { if (input) setName(input.value.trim() || SKY.sug.name); acceptSuggestion(sug.tags, ghosts.map((g) => [g.nx, g.ny]), SKY.sug.name); focusPalInput(); };
+      const draw = (editing) => {
+        text.replaceChildren();
+        input = null;
+        if (editing) {
+          input = text.appendChild(el('input', 'rb-sky-input'));
+          input.type = 'text';
+          input.maxLength = 40;
+          input.value = SKY.sug.name;
+          input.setAttribute('aria-label', 'Constellation name');
+          input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') accept();
+            else if (e.key === 'Escape') { e.preventDefault(); draw(false); focusPalInput(); }
+          });
+          setTimeout(() => { if (input) { input.focus(); input.select(); } }, 0);
+        } else {
+          text.append(el('b', null, SKY.sug.name + '?'), el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), el('i', null, skyNote(sug.tags, sug.n)));
+        }
+        const other = pill('', ' ico', () => {
+          const [name, turn] = freeSkyName(sug.tags, new Set([...clusters.map((cl) => cl.label), SKY.sug.name]), SKY.sug.turn + 1);
+          SKY.sug.turn = turn;
+          setName(name);
+          draw(false);
+          focusPalInput();
+        });
+        other.appendChild(iconNode('shuffle', 16));
+        setTip(other, 'Another name');
+        btns.replaceChildren(pill('Accept', ' on', accept), pill(editing ? 'Cancel' : 'Rename', '', () => draw(!editing)), other,
+          pill('Dismiss', '', () => { sugSkip('groups', [...sug.tags].sort().join('|')); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); }));
+      };
+      bar.append(text, btns);
+      if (!SKY.sug.name) SKY.sug.name = suggestionName(model);
+      draw(false);
+      return bar;
+    }
+    const drawGhosts = (t) => {
+      const k = clamp01((t - SKY.sug.at) / 600) * (focus ? 1 - clamp01(focus.k) : 1);
+      if (k <= 0) return;
+      const lit = pointed === sug.tags || !!hoveredGhost;
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.setLineDash([5, 6]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(214,224,255,' + (lit ? 0.75 : 0.42) + ')';
+      ghostLinks.forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(...pos(a)); ctx.lineTo(...pos(b)); ctx.stroke(); });
+      ctx.setLineDash([]);
+      ghosts.forEach((g) => {
+        const [x, y] = pos(g);
+        skyGlow(ctx, x, y, 16, [214, 224, 255], g === hoveredGhost ? 0.6 : 0.25);
+        ctx.fillStyle = 'rgba(20,26,60,.9)';
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+    };
+    // The list beside the Sky talks to it through these two.
+    const fly = (members) => {
+      closeFocus();
+      hideTip();
+      const at = [...stars, ...ghosts].filter((s) => members.includes(s.n));
+      if (!at.length) return;
+      const mean = (key) => at.reduce((a, s) => a + s[key], 0) / at.length;
+      goal.s = Math.max(goal.s, 1);
+      goal.ox = w / 2 - mean('nx') * w * goal.s;
+      goal.oy = h * (ghosts.length ? 0.42 : 0.5) - mean('ny') * h * goal.s;
+      fit(goal);
+    };
+    SKY.fly = (members) => { if (cv.isConnected) fly(members); };
+    SKY.point = (members) => { pointed = members; };
+    // A suggestion that lands out of view is brought in, after an accepted one had its moment.
+    if (ghosts.length) setTimeout(() => {
+      const hidden = ghosts.some((g) => { const [x, y] = pos(g); return x < 20 || x > w - 20 || y < 20 || y > h - wrap.querySelector('.rb-sky-ask').offsetHeight - 30; });
+      if (cv.isConnected && hidden && !focus && !drag && !starDrag && !clDrag) fly(sug.tags);
+    }, SKY.keep ? 2200 : 700);
     const beginRename = (cl, btn) => {
       renaming = true;
       const input = el('input', 'rb-sky-input');
@@ -4032,6 +4191,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
           cl.label = custom ? text : cl.auto;
           cl.isAuto = !custom;
           nameConstellation(cl.members.map((st) => st.n), custom ? text : '');
+          renameSkyRow(cl.members[0].n, cl.label);
         }
         if (tip.isConnected) showClusterTip(cl);
       };
@@ -4048,7 +4208,19 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       label.type = 'button';
       setTip(label, 'Rename constellation');
       label.addEventListener('click', () => beginRename(cl, label));
-      tip.append(label);
+      const other = el('button', 'rb-sky-mini');
+      other.type = 'button';
+      setTip(other, 'Another name');
+      other.appendChild(iconNode('shuffle', 14));
+      other.addEventListener('click', () => {
+        const tags = cl.members.map((st) => st.n);
+        const [name, turn] = freeSkyName(tags, new Set(clusters.map((c) => c.label)), (cl.turn || 0) + 1);
+        Object.assign(cl, { turn, label: name, isAuto: name === cl.auto });
+        nameConstellation(tags, cl.isAuto ? '' : name);
+        renameSkyRow(tags[0], name);
+        showClusterTip(cl);
+      });
+      tip.append(label, other);
       const up = cl.bot > h * 0.78;
       tip.style.left = clampTo(cl.cx, 130, w - 130) + 'px';
       tip.style.top = (up ? cl.top : cl.bot + 8) + 'px';
@@ -4072,6 +4244,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const closeFocus = () => {
       if (!cv.isConnected || !focus || !focus.goal) return false;
       focus.goal = 0;
+      wrap.classList.remove('focused');
       focusUi.classList.remove('on');
       backBtn.classList.remove('on');
       return true;
@@ -4109,6 +4282,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       }
       btns.append(mk('starOff', 'Unstar', () => toggleStarTag(st.n)));
       focusUi.append(text, btns);
+      wrap.classList.add('focused');
       requestAnimationFrame(() => { focusUi.classList.add('on'); backBtn.classList.add('on'); });
       setTimeout(focusPalInput, 0);
     };
@@ -4133,6 +4307,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       if (focus) { closeFocus(); return; }
       hideTip();
       const grab = starAt(x, y);
+      const ghost = grab ? null : ghostAt(x, y);
+      if (ghost) { hoveredGhost = ghost; showGhostTip(ghost); return; }
       if (grab) {
         starDrag = { s: grab, x0: x, y0: y, moved: false };
         cv.style.cursor = 'grabbing';
@@ -4232,7 +4408,15 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       if (orbitHover >= 0) { clearTimeout(hideT); cv.style.cursor = 'pointer'; return; }
       if (focus) { cv.style.cursor = 'default'; return; }
       const best = starAt(x, y);
-      const near = best ? null : clusterAt(x, y);
+      const ghost = best ? null : ghostAt(x, y);
+      if (ghost) {
+        clearTimeout(hideT);
+        cv.style.cursor = 'pointer';
+        if (hoveredGhost !== ghost) { hideTip(); hoveredGhost = ghost; showGhostTip(ghost); }
+        return;
+      }
+      if (best) hoveredGhost = null;
+      const near = best || hoveredGhost ? null : clusterAt(x, y);
       cv.style.cursor = best ? 'pointer' : 'grab';
       if (best) {
         clearTimeout(hideT);
@@ -4242,7 +4426,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         clearTimeout(hideT);
         hovered = null;
         if (hoveredCl !== near) { hoveredCl = near; showClusterTip(near); }
-      } else if (hovered || hoveredCl) {
+      } else if (hovered || hoveredCl || hoveredGhost) {
         scheduleHide();
       }
     });
@@ -4428,7 +4612,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         cl.members.forEach((st) => { const [px, py] = pos(st); rad = Math.max(rad, Math.hypot(px - cx, py - cy)); });
         Object.assign(cl, { cx, cy, rad, top, bot });
         cl.hk += ((cl === hoveredCl ? 1 : 0) - cl.hk) * Math.min(1, dt * 0.01);
-        const lit = cl === hoveredCl || (!!hovered && cl.members.includes(hovered)) || (!!starDrag && cl.members.includes(starDrag.s)) || (!!clDrag && clDrag.cl === cl);
+        const lit = cl === hoveredCl || (!!pointed && pointed.includes(cl.members[0].n)) || (!!hovered && cl.members.includes(hovered)) || (!!starDrag && cl.members.includes(starDrag.s)) || (!!clDrag && clDrag.cl === cl);
         cl.lk += ((lit ? 1 : 0) - cl.lk) * Math.min(1, dt * 0.012);
         const born = clamp01((t - arrive) / 1200);
         skyGlow(ctx, cx, cy, rad + 80, accRgb, (0.1 + 0.08 * cl.hk) * born * (calm ? 1 : 0.8 + 0.2 * Math.sin(t / 2400 + gi)));
@@ -4533,6 +4717,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         }
       });
 
+      if (sug) drawGhosts(t);
       if (fk > 0.01) {
         ctx.fillStyle = 'rgba(4,5,15,' + (0.72 * fk).toFixed(3) + ')';
         ctx.fillRect(0, 0, w, h);
@@ -4552,7 +4737,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
             }
           }
         }
-        const isHover = (!!hovered && hovered.n === s.n) || (!!starDrag && starDrag.s === s);
+        const isHover = (!!hovered && hovered.n === s.n) || (!!pointed && pointed.length === 1 && pointed[0] === s.n) || (!!starDrag && starDrag.s === s);
         s.hk += ((isHover ? 1 : 0) - s.hk) * Math.min(1, dt * 0.015);
         const linked = !!hovered && edges.some((e) => (e.a.n === hovered.n && e.b.n === s.n) || (e.b.n === hovered.n && e.a.n === s.n));
         const isFocus = !!focus && focus.s === s;
@@ -4810,6 +4995,271 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     requestAnimationFrame(frame);
   }
 
+  /* ==========================================================================
+   * Sky suggestions (1.64.0): groups of tags that share favorites more often than chance, and names for them.
+   * Everything is computed here, from the favorites list. Nothing is sent anywhere.
+   * ======================================================================== */
+
+  // Tags that say little about taste: counts of people, basic body and hair words, framing, file and site words.
+  const SUG_GENERIC = new RegExp('^(?:' + [
+    '\\d+\\+?(?:girl|boy|female|male|futa)s?.*', '(?:multiple|two|three)_.*', '(?:fe)?male(?:s|_only|_focus|_solo)?', 'solo.*', 'wom[ae]n', 'girls?', 'm[ae]n', 'boys?', 'couple', 'duo', 'group',
+    'straight', 'hetero(?:sexual)?', 'sex', 'nsfw', 'porn(?:star)?', 'nude.*', 'naked.*', '.*_nude', 'topless.*', 'bottomless.*', 'nudity', 'undressed', 'exposed_.*', 'uncensored', 'erotic', 'sexy', 'hot', 'human', 'real(?:istic)?(?:_person)?',
+    '(?:[a-z-]+_)*(?:breasts?|boobs?|tits?|ass|butt|buttocks|hair|eyes|skin|skinned(?:_(?:fe)?male)?|nipples?|areolae?|pussy|penis|testicles|balls|anus|labia|clitoris|thighs?|hips|legs?|feet|foot|toes|hands?|fingers?|nails|lips|face|ears?|nose|mouth|teeth|tongue|neck|shoulders?|arms?|armpits?|back|belly|stomach|navel|midriff|waist|body|figure|cleavage|knees|collarbone|eyebrows|eyelashes)',
+    // "tan-skinned_woman", "plump_female": a look plus the word for a person. Acts and roles stay.
+    '(?:[a-z_-]*(?:skinned|haired|dressed|clothed|breasted|bodied)|chubby|plump|curvy|white|black|asian|light|dark|pale|tan|caucasian|latina?|tattooed|nude|naked|clothed|busty|petite|slim|thick|pregnant|partially_clothed|japanese|korean|chinese)_(?:.*_)?(?:fe)?(?:male|man|woman|girl|boy)s?', '.*_only', '\\d*trans', 'trap', 'faceless.*', 'fem', 'femme', 'women?_.*',
+    'vagina', 'vulva', 'labia.*', 'clitor.*', 'asshole', 'butthole', 'tummy', 'plump', 'hangers', 'underboob', 'sideboob', 'cellulite', 'acne', 'glands_of.*', 'belly_rolls', 'moles?', 'freckles', 'veins?', 'fingernails', 'toenails', 'eyelashes', 'intraracial', 'clothes', 'clothing', 'clothed', 'partially_.*', 'fully_.*', '(?:av|jav|porn)_.*', 'close_up', 'above', 'below', 'top', 'bottom', 'backside', 'foot_up', 'front', 'behind', 'side', 'laying.*', 'presenting.*', 'posing', 'pose', '.*_forward', 'accessories', 'jewelry', 'leg_up', 'legs_.*', 'arms_.*', 'moan.*', 'eye_contact', 'happy', 'laugh.*', 'talking',
+    'blondes?', 'brunettes?', 'redheads?', 'gingers?', 'bust[ye].*', 'curvy.*', 'curvaceous', 'voluptuous', 'thick.*', 'chubby', 'slim.*', 'skinny', 'petite', 'feminine', 'hourglass.*', 'shaved', 'vaginal.*', 'penetration', 'erect.*', 'erection', 'genitals', 'mammal',
+    'looking_.*', 'facing_.*', '.*_view', '.*_focus', 'view_.*', '.*_shot', 'close-?up', 'standing', 'sitting', 'lying.*', 'on_.*', 'from_.*', 'pov', 'smil(?:e|ing)', 'open_.*', 'closed_.*', 'indoors?', 'outdoors?', 'inside', 'outside', 'bed(?:room)?', 'room', 'wall', 'floor', 'white', 'black', 'vertical(?:_video)?', 'portrait',
+    '.*video.*', '.*audio.*', 'webm', 'mp4', 'gif', 'animated.*', 'sound.*', 'loop.*', '.*res(?:olution)?', 'hd', '\\d+k?', '\\d+p', 'photo.*', 'image', 'tagme', 'source.*', 'text', 'english.*', 'watermark.*', 'logo', 'signature', 'username', 'url', 'twitter', 'x\\.com', 'onlyfans.*', 'instagram', 'tiktok', 'reddit', 'patreon', 'pornhub', 'manyvids', 'amateur', 'professional', 'model', 'female_model', 'censored', '.*_filter',
+  ].join('|') + ')$');
+  // Never suggested, whatever the counts say.
+  const SUG_NEVER = /(?:^|_)(?:loli|shota|child|children|kid|kids|underage|toddler|teen|teens|teenager|young|younger|minor|schoolgirl)(?:_|$)/;
+
+  const SUG_KEY = 'rb_sky_sug'; // { tags: blocked tags, groups: dismissed groups }
+  function sugOff() {
+    try {
+      const v = jparse(GM_getValue(SUG_KEY, '{}'));
+      const list = (x) => (Array.isArray(x) ? x.filter((s) => typeof s === 'string') : []);
+      return { tags: list(v && v.tags), groups: list(v && v.groups) };
+    } catch (e) { return { tags: [], groups: [] }; }
+  }
+  function sugSkip(kind, value) {
+    const off = sugOff();
+    off[kind] = [...new Set([...off[kind], value])].slice(-200);
+    GM_setValue(SUG_KEY, jstr(off));
+    SKY.sug = null;
+  }
+
+  // The groups worth suggesting now, best first: [{ tags, n }], where n counts favorites that carry two or more of the tags.
+  function skySuggestions() {
+    const N = FAVS.items.length;
+    if (N < 20) return [];
+    const off = sugOff(), blocked = new Set(off.tags), dismissed = off.groups.map((g) => g.split('|')), types = tagTypes();
+    const linked = new Set(starLinks().flatMap((k) => k.split('|'))), stars = new Set(starTags());
+    const useful = (t) => !linked.has(t) && !blocked.has(t) && !TASTE_SKIP.has(t) && /[a-z]{3}/.test(t) && !SUG_GENERIC.test(t) && !SUG_NEVER.test(t) && (!types[t] || types[t] === 'general');
+    const has = new Map(); // tag -> the favorites that carry it
+    FAVS.items.forEach((r, i) => new Set(favTagList(r)).forEach((t) => {
+      if (!has.has(t)) has.set(t, new Set());
+      has.get(t).add(i);
+    }));
+    const tags = [...has.keys()].filter((t) => { const n = has.get(t).size; return n >= 3 && n <= N * 0.12 && useful(t); })
+      .sort((a, b) => has.get(b).size - has.get(a).size).slice(0, 500);
+    const both = (a, b) => { let n = 0; const B = has.get(b); has.get(a).forEach((i) => { if (B.has(i)) n++; }); return n; };
+    const words = new Map(tags.map((t) => [t, t.split(/[_-]/).filter((x) => x.length > 2).map((x) => x.replace(/(?:ing|s)$/, ''))]));
+    const alike = (a, b) => words.get(a).some((x) => words.get(b).includes(x)); // two spellings of one idea
+    const bond = new Map();
+    const get = (a, b) => bond.get(a < b ? a + '|' + b : b + '|' + a) || 0;
+    const pairs = [];
+    for (let i = 0; i < tags.length; i++) {
+      for (let j = i + 1; j < tags.length; j++) {
+        const a = tags[i], b = tags[j], n = both(a, b);
+        if (n < 3 || alike(a, b)) continue;
+        // How far above chance they meet, from 0 to 1 (normalized pointwise mutual information).
+        const s = Math.log((n * N) / (has.get(a).size * has.get(b).size)) / -Math.log(n / N);
+        if (s < 0.35) continue;
+        const v = s * Math.min(1, Math.log1p(n) / Math.log(9));
+        bond.set(a < b ? a + '|' + b : b + '|' + a, v);
+        pairs.push([a, b, v]);
+      }
+    }
+    pairs.sort((p, q) => q[2] - p[2] || (p[0] < q[0] ? -1 : 1));
+    const used = new Set(), out = [];
+    pairs.forEach(([a, b]) => {
+      if (used.has(a) || used.has(b)) return;
+      const group = [a, b];
+      while (group.length < 5) {
+        let best = null, top = 0.28;
+        tags.forEach((t) => {
+          if (used.has(t) || group.some((g) => g === t || alike(g, t))) return;
+          const v = group.reduce((x, g) => x + get(g, t), 0) / group.length + (stars.has(t) ? 0.05 : 0);
+          if (v > top && group.filter((g) => get(g, t)).length > group.length / 2) { top = v; best = t; }
+        });
+        if (!best) break;
+        group.push(best);
+      }
+      if (group.length < 3) return;
+      group.forEach((t) => used.add(t));
+      if (dismissed.some((d) => group.filter((t) => d.includes(t)).length * 2 > group.length)) return;
+      const hits = new Map();
+      group.forEach((t) => has.get(t).forEach((i) => hits.set(i, (hits.get(i) || 0) + 1)));
+      const n = [...hits.values()].filter((x) => x > 1).length;
+      let sum = 0;
+      group.forEach((x, i) => group.slice(i + 1).forEach((y) => { sum += get(x, y); }));
+      group.sort((x, y) => has.get(y).size - has.get(x).size);
+      out.push({ tags: group, n, score: (sum / (group.length * (group.length - 1) / 2)) * Math.log1p(n) + 0.3 * group.filter((t) => stars.has(t)).length + (skyThemes(group).length ? 0.8 : 0) });
+    });
+    return out.sort((x, y) => y.score - x.score);
+  }
+
+  /* ---------- names ---------- */
+  // Built from parts: a theme gives mock Latin, creatures and objects; every tag can also carry a sky word.
+  const SKY_THEMES = [
+    { re: /(?:^|_)(?:(?:deep)?throat|gag|swallow|blowjob|fellatio|oral|gokkun|drinking|drool|saliva|spit)/, latin: ['Gula Profunda', 'Gula Majoris', 'Fauces Minor', 'Silentium Magnum'], who: ['Serpent', 'Pelican', 'Funnel', 'Sword Swallower'], how: ['Gagless', 'Compliant', 'Bottomless', 'Speechless'],
+      note: ['Visible to the naked eye. Frequently observed. Never refluxed.', 'Depth unknown. The line ran out.'] },
+    { re: /(?:^|_)(?:matur|milf|mom|mother|gilf|stretch_mark|tiger_stripe|wife|cougar|sag)/, latin: ['Ursa Matura', 'Matrona Major', 'Voluptas Major', 'Domina Vetus'], who: ['Matron', 'She-Bear', 'Titaness', 'Settee'], how: ['Well-Worn', 'Seasoned', 'Unbothered', 'Distinguished'],
+      note: ['An elder bear. She has earned every stripe.', 'Older than most stars, and better informed.'] },
+    { re: /(?:^|_)(?:dildo|fleshlight|toy|vibrator|strap|machine|plug|silicone|doll)/, latin: ['Lux Carnea', 'Lascivia Minor', 'Machina Dulcis', 'Equus Silicis'], who: ['Sleeve', 'Stallion', 'Contraption', 'Toolbox'], how: ['Overworked', 'Rechargeable', 'Ambitious', 'Unlicensed'],
+      note: ['Astronomers confirm: nothing that large should fit. It does.', 'Batteries not included in the survey.'] },
+    { re: /(?:^|_)(?:anal|gape|twerk|bent|doggy|spread|thong|panties|squat|jiggle)/, latin: ['Luna Plena', 'Tergum Majus', 'Porta Australis', 'Gemini Posteriores'], who: ['Peach', 'Mare', 'Pendulum', 'Moon'], how: ['Restless', 'Unapologetic', 'Generous', 'Southern'],
+      note: ['Rises late. Sets off alarms.', 'A full moon, regardless of the calendar.'] },
+    { re: /(?:^|_)(?:cum|creampie|facial|bukkake|squirt|orgasm|ejac|wet|oil)/, latin: ['Via Lactea Altera', 'Fons Aeternus', 'Pluvia Alba', 'Diluvium Minor'], who: ['Fountain', 'Otter', 'Comet', 'Weather Front'], how: ['Unmopped', 'Overflowing', 'Punctual', 'Slippery'],
+      note: ['A second milky way. Bring a towel.', 'Meteor shower expected. Cover the furniture.'] },
+    { re: /(?:^|_)(?:bondage|bdsm|rope|collar|leash|choke|slap|spank|dominat|submis|latex|leather|femdom|rough)/, latin: ['Vincula Major', 'Catena Dulcis', 'Domina Ferrea', 'Nodus Gordianus'], who: ['Knot', 'Falcon', 'Governess', 'Hound'], how: ['Obedient', 'Tightly Wound', 'Strict', 'Patient'],
+      note: ['Fixed in place. By request.', 'Does not move until told.'] },
+    { re: /(?:^|_)(?:gangbang|threesome|orgy|double|group|foursome)/, latin: ['Concilium Plenum', 'Turba Felix', 'Corona Densa'], who: ['Committee', 'Swarm', 'Parliament', 'Queue'], how: ['Crowded', 'Overbooked', 'Cooperative', 'Well-Attended'],
+      note: ['Too many bodies for a stable orbit. Nobody minds.'] },
+    { re: /(?:^|_)(?:stocking|lingerie|heel|boots|fishnet|dress|skirt|corset|pantyhose|cosplay|uniform|glasses|makeup|lipstick|jewel|choker)/, latin: ['Vestis Brevis', 'Lyra Vestita', 'Cassiopeia Ornata'], who: ['Peacock', 'Seamstress', 'Magpie', 'Wardrobe'], how: ['Overdressed', 'Half-Buttoned', 'Immaculate', 'Expensive'],
+      note: ['Dressed for a party that never needed clothes.'] },
+    { re: /(?:^|_)(?:tattoo|pierc|goth|alt|punk|emo|dyed)/, latin: ['Corvus Pictus', 'Umbra Picta', 'Noctua Major'], who: ['Raven', 'Moth', 'Black Cat', 'Drummer'], how: ['Inked', 'Nocturnal', 'Moody', 'Well-Pierced'],
+      note: ['Only visible in the dark. Prefers it that way.'] },
+    { re: /(?:^|_)(?:lesbian|yuri|girl_on_girl|tribad|scissor|kiss)/, latin: ['Gemini Dulces', 'Sappho Major', 'Lyra Duplex'], who: ['Twins', 'Swans', 'Tangle', 'Duet'], how: ['Inseparable', 'Entwined', 'Mutual', 'Unhurried'],
+      note: ['A binary system. Third parties may observe.'] },
+    { re: /(?:^|_)(?:beach|pool|shower|bath|bikini|swim|public|car|kitchen|office|nature|couch|sofa|mirror|selfie|webcam|phone)/, latin: ['Speculum Vanum', 'Terra Cognita', 'Domus Aperta'], who: ['Neighbor', 'Lighthouse', 'Otter', 'Tourist'], how: ['Curious', 'Well-Lit', 'Misplaced', 'Off-Duty'],
+      note: ['Location disclosed by the subject.'] },
+  ];
+  // These describe people, not acts. They only get the plain forms: no creatures and no jokes.
+  const SKY_PLAIN = /(?:^|[_-])(?:bbc|bwc|(?:black|white|dark|pale|light)(?:[_-](?:skin(?:ned)?|(?:fe)?male|wom[ae]n|m[ae]n|girls?|boys?))|interracial|asian|japanese|chinese|korean|thai|filipina|indian|latina|latino|hispanic|brazilian|ebony|african|arab|arabic|israeli|jewish|jew|muslim|islam|hijab|christian|trans|transgender|futa|raceplay|caucasian|russian|ukrainian|mixed|maga)(?:[_-]|$)/;
+  const SKY_BODY = ['Nebula', 'Belt', 'Impact Crater', 'Supernova', 'Meteor Shower', 'Crown', 'Cluster', 'Veil', 'Drift', 'Expanse', 'Arc', 'Eclipse'];
+  const SKY_RANK = ['Major', 'Minor', 'Borealis', 'Australis'];
+  const SKY_NOTES = ['Sighted {n} times, chiefly after midnight.', 'Observed {n} times. The observer blames the telescope.', 'Seen {n} times. Records do not say by accident.', 'Logged {n} times. Science required every one of them.', 'Returns every few nights. {n} sightings so far.'];
+  const tagWords = (t) => t.replace(/_/g, ' ').replace(/(^|[ -])([a-z])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(?:Bbc|Bwc|Milf|Gilf|Bdsm|Pawg|Maga)\b/g, (m) => m.toUpperCase());
+  const skyThemes = (tags) => (tags.some((t) => SKY_PLAIN.test(t)) ? [] : SKY_THEMES.map((th) => [th, tags.filter((t) => th.re.test(t)).length]).filter((x) => x[1] * 3 >= tags.length).sort((a, b) => b[1] - a[1]).map((x) => x[0]));
+
+  // Name number `turn` for these tags, main tag first. The same tags and turn always give the same name.
+  function skyName(tags, turn = 0) {
+    const h = hashStr([...tags].sort().join('|')), at = (list, salt) => list[(hashStr(salt + h) + turn) % list.length];
+    const theme = skyThemes(tags)[0], short = tags.filter((t) => t.length <= 20 && t.split('_').length < 4);
+    const fit = theme ? short.filter((t) => theme.re.test(t)) : [], from = fit.length ? fit : short.length ? short : tags;
+    const tag = tagWords(from[(turn >> 1) % Math.min(3, from.length)]);
+    const forms = theme
+      ? [() => at(theme.latin, 'l'), () => 'The ' + tag + ' ' + at(SKY_BODY, 'b'), () => 'The ' + at(theme.how, 'h') + ' ' + at(theme.who, 'w')]
+      : [() => 'The ' + tag + ' ' + at(SKY_BODY, 'b'), () => tag + ' ' + at(SKY_RANK, 'r')];
+    return forms[(h + turn) % forms.length]();
+  }
+  function skyNote(tags, n) {
+    const h = hashStr('note' + [...tags].sort().join('|')), theme = skyThemes(tags)[0];
+    const pool = [...(theme ? theme.note : []), ...SKY_NOTES];
+    return pool[theme && h % 3 ? h % theme.note.length : h % pool.length].replace('{n}', n);
+  }
+  // Two constellations never show the same generated name.
+  function freeSkyName(tags, taken, turn = 0) {
+    for (let i = turn; i < turn + 24; i++) { const name = skyName(tags, i); if (!taken.has(name)) return [name, i]; }
+    return [skyName(tags, turn), turn];
+  }
+
+  /* ---------- the one suggestion on show ---------- */
+  // Kept until the stars, links, favorites or blocked tags change, so opening the Sky twice does not count again.
+  function currentSuggestion() {
+    if (!settings.skySuggest) return null;
+    const sig = [getPref(STAR_KEY, ''), getPref(LINK_KEY, ''), FAVS.items.length, Object.keys(favTagMap()).length, GM_getValue(SUG_KEY, '')].join('/');
+    if (!SKY.sug || SKY.sug.sig !== sig) SKY.sug = { sig, best: skySuggestions()[0] || null, turn: 0, at: performance.now() + 700 };
+    return SKY.sug.best;
+  }
+  // Which of its stars are joined: a chain around the middle, closed for some groups.
+  const suggestionLinks = (tags) => tags.slice(1).map((t, i) => [tags[i], t]).concat(tags.length > 3 && hashStr(tags.join()) % 2 ? [[tags[tags.length - 1], tags[0]]] : []);
+
+  // Stars, links, place and name in one go. The other stars stay where they are.
+  function acceptSuggestion(tags, spots, name) {
+    GM_setValue(STAR_KEY + '_prev', getPref(STAR_KEY, '[]'));
+    setPref(STAR_KEY, jstr([...new Set([...starTags(), ...tags])]));
+    starSetCache = null;
+    const keys = suggestionLinks(tags).map((k) => [...k].sort().join('|'));
+    setPref(LINK_KEY, jstr([...new Set([...starLinks(), ...keys])]));
+    setPref(CUT_KEY, jstr(starCuts().filter((k) => !keys.includes(k))));
+    const now = performance.now();
+    tags.forEach((t, i) => {
+      saveStarPos(t, ...spots[i]);
+      if (SKY.layout) SKY.layout.pos.set(t, spots[i]);
+      if (!SKY.seen.has(t)) { SKY.seen.add(t); SKY.grew.set(t, now + i * 160); }
+    });
+    if (SKY.layout) keys.forEach((k) => SKY.layout.edges.add(k));
+    nameConstellation(tags, name);
+    document.dispatchEvent(new CustomEvent('rb-stars'));
+  }
+
+  /* ---------- the Sky page of the palette ---------- */
+  const skyTint = (cl) => 'hsl(' + (hashStr(cl.members[0].n) % 360) + ',62%,62%)';
+  function openSkyView() {
+    openSettingsView('sky');
+    PAL.index = 0;
+    renderPalette(true);
+  }
+  // The list beside the Sky: constellations, the suggestion, then stars without links.
+  function skyRows() {
+    const model = SKY.model = skyModel(), sug = currentSuggestion(), rows = [];
+    const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
+    if (model.clusters.length || sug) rows.push({ kind: 'hdr', title: 'Constellations' });
+    [...model.clusters].sort((a, b) => b.members.length - a.members.length || a.label.localeCompare(b.label)).forEach((cl) => rows.push({
+      kind: 'const', id: 'const-' + cl.members[0].n, title: cl.label, sub: plural(cl.members.length, 'star'), ico: 'constellation', tint: skyTint(cl), members: cl.members.map((st) => st.n),
+    }));
+    if (sug) rows.push({ kind: 'const', id: 'const-new', title: SKY.sug.name || (SKY.sug.name = suggestionName(model)), sub: 'Suggested', ico: 'constellation', dashed: true, members: sug.tags });
+    const lone = model.stars.filter((st) => !model.clusters.some((cl) => cl.members.includes(st))).sort((a, b) => b.fav - a.fav);
+    if (lone.length) rows.push({ kind: 'hdr', title: 'Single stars' });
+    lone.forEach((st) => rows.push({ kind: 'const', id: 'star-' + st.n, title: st.n.replace(/_/g, ' '), sub: plural(st.fav, 'favorite'), ico: 'star', members: [st.n] }));
+    if (!rows.length) rows.push({ kind: 'empty', title: 'No stars yet. Star a tag to start your Sky.' });
+    return rows;
+  }
+  function suggestionName(model) {
+    const [name, turn] = freeSkyName(SKY.sug.best.tags, new Set(model.clusters.map((cl) => cl.label)), SKY.sug.turn);
+    SKY.sug.turn = turn;
+    return name;
+  }
+  // A name changed inside the Sky: only its row is written again, so the Sky keeps running.
+  function renameSkyRow(member, title) {
+    if (PAL.settingsView !== 'sky') return;
+    const i = PAL.rows.findIndex((r) => r.members && r.members.includes(member));
+    if (i < 0) return;
+    PAL.rows[i].title = title;
+    PAL.list.querySelectorAll('.ds-row')[i].querySelector('.ds-row-title').textContent = title;
+  }
+
+  // What the palette shows before you open the Sky.
+  function renderSkySummary(d) {
+    const { stars, clusters, edges } = skyModel(), top = [...stars].sort((a, b) => b.fav - a.fav)[0];
+    d.appendChild(el('div', 'ds-detail-title', 'Favorite Constellation'));
+    d.appendChild(el('p', null, stars.length ? clusters.length + (clusters.length === 1 ? ' constellation' : ' constellations') + ' from ' + stars.length + (stars.length === 1 ? ' star' : ' stars') + '.' : 'Star a tag and it shows up here.'));
+    d.appendChild(skyChart(stars, edges));
+    const facts = el('div', 'rb-sky-facts');
+    const fact = (label, value) => facts.append(el('span', null, label), el('b', null, value));
+    const big = [...clusters].sort((a, b) => b.members.length - a.members.length)[0];
+    if (big) fact('Largest', big.label);
+    if (top && top.fav) fact('Brightest', top.n.replace(/_/g, ' '));
+    const sug = currentSuggestion();
+    if (sug) fact('Suggested', SKY.sug.name || (SKY.sug.name = suggestionName({ clusters })));
+    d.appendChild(facts);
+    const bar = el('div', 'ds-detail-actions'), go = el('button', 'rb-btn', 'Open the Sky');
+    go.type = 'button';
+    go.addEventListener('click', openSkyView);
+    bar.append(go);
+    d.appendChild(bar);
+  }
+  // A still, small copy of the Sky, scaled to hold every star.
+  function skyChart(stars, edges) {
+    const box = el('div', 'ds-preview stage rb-sky-chart'), cv = box.appendChild(el('canvas')), W = 640, H = 360, c = cv.getContext('2d');
+    cv.width = W;
+    cv.height = H;
+    const pal = skyPalette(new Date()), g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgbStr(pal.top));
+    g.addColorStop(1, rgbStr(pal.bot));
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    if (!stars.length) return box;
+    const xs = stars.map((s) => s.nx), ys = stars.map((s) => s.ny), x0 = Math.min(...xs), y0 = Math.min(...ys);
+    const kx = Math.max(0.3, Math.max(...xs) - x0), ky = Math.max(0.3, Math.max(...ys) - y0);
+    const at = (s) => [50 + ((s.nx - x0) / kx) * (W - 100), 45 + ((s.ny - y0) / ky) * (H - 90)];
+    c.strokeStyle = 'rgba(200,214,255,.5)';
+    c.lineWidth = 2;
+    edges.forEach((e) => { c.beginPath(); c.moveTo(...at(e.a)); c.lineTo(...at(e.b)); c.stroke(); });
+    stars.forEach((s) => {
+      const [x, y] = at(s), R = 3 + 3 * s.bright;
+      skyGlow(c, x, y, R * 5, hexToRgb(s.tint), 0.5);
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.arc(x, y, R, 0, TAU);
+      c.fill();
+    });
+    return box;
+  }
   // Groups of starred tags joined by links (two or more stars).
   function constellations() {
     const names = starTags();
@@ -8843,7 +9293,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
   // One-click settings snapshot: settings and small prefs only, never the big caches.
   const SETTINGS_BACKUP_KEY = 'rb_settings_backup';
-  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
+  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_sky_sug', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
   function backupSettings(quiet) {
     const data = {};
     [...Object.keys(defaults), ...PREF_KEYS].forEach((k) => { const v = GM_getValue(k); if (v !== undefined) data[k] = v; });
@@ -8865,7 +9315,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   // Stored caches, with sizes and a clear button each. Clearing never touches your account.
   const CACHES = [
     ['Favorites list', ['rb_site_favs']], ['Scanned tags', ['rb_fav_tags', 'rb_tag_types']],
-    ['Search history', ['rb_search_history']], ['Favorite log', ['rb_fav_log', 'rb_fav_at']], ['Insights', ['rb_insight_off', 'rb_taste_snap']],
+    ['Search history', ['rb_search_history']], ['Favorite log', ['rb_fav_log', 'rb_fav_at']], ['Insights', ['rb_insight_off', 'rb_taste_snap']], ['Dismissed Sky suggestions', ['rb_sky_sug']],
     ['Personal feed', ['rb_feed', 'rb_feed_seen']],
   ];
   const cacheBytes = (keys) => keys.reduce((a, k) => { const v = GM_getValue(k); return a + (v === undefined ? 0 : jstr(v).length); }, 0);
@@ -8930,7 +9380,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
   const kb = (n) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB');
 
-  const VIEW_NAMES = { root: 'Settings', font: 'Font', logo: 'Logo font', cfont: 'Custom font' };
+  const VIEW_NAMES = { root: 'Settings', font: 'Font', logo: 'Logo font', cfont: 'Custom font', sky: 'Sky' };
 
   // Opens a settings page. It remembers the row it was opened from, so leaving returns there.
   function openSettingsView(view) {
@@ -9013,6 +9463,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
   function buildRows() {
     const { prefix, text } = parseQuery();
 
+    if (PAL.settingsView === 'sky') return skyRows();
     if (PAL.settingsView) return settingsRows();
     if (prefix === '>') return commandModeRows(text);
 
@@ -9077,7 +9528,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     }
 
     const starCount = starTags().length;
-    rows.push({ kind: 'sky', title: 'Favorite Constellation', sub: starCount + (starCount === 1 ? ' star' : ' stars'), ico: 'star' });
+    rows.push({ kind: 'sky', id: 'sky', title: 'Favorite Constellation', sub: starCount + (starCount === 1 ? ' star' : ' stars'), ico: 'star' });
     rows.push({ kind: 'taste', title: 'Taste', sub: FAVS.items.length + ' favorites', ico: 'heart' });
     const pins = pinnedRows('');
     if (pins.length) {
@@ -9315,6 +9766,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         ...desktop(setSwitch('drawerEnabled', 'upload', 'Upload drawer', 'Tag sets and autofill', 'Tag sets, a media list and autofill for uploads. Off, upload pages keep their own style.', { words: 'autofill' })),
       ]],
       ['Sky', [
+        setSwitch('skySuggest', 'constellation', 'Suggestions', 'New constellations', 'Tags that keep sharing your favorites show up as a dashed constellation, one at a time. Worked out on this device.', sky),
         setSlider('devDust', 'constellation', 'Dust', 'Background specks', 'How many specks the Sky draws. Lower is lighter on slow machines.', [0.25, 2, 0.25, '×'], sky),
         setSlider('devOrbitDots', 'constellation', 'Hover dots', 'Around a star', 'The dots that circle a star under the pointer.', [1, 8, 1, ''], sky),
         setSlider('devFocusPhotos', 'constellation', 'Focus photos', 'Around an open star', 'The most favorites that orbit a star once you click its name.', [4, 16, 1, ''], sky),
@@ -9479,7 +9931,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       if (e.isComposing) return;
       // With the Sky on screen, letters do not search: they spell Easter egg words instead.
       const cvs = PAL.detail.querySelector('canvas.rb-sky');
-      if (cvs && cvs.isConnected && !PAL.input.value && !PAL.mode && /^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (cvs && cvs.isConnected && !PAL.input.value && !PAL.mode && /^[a-z ]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         SKY.typed = ((SKY.typed || '') + e.key.toLowerCase()).slice(-6);
         const hit = Object.keys(SKY_WORDS).find((w) => SKY.typed.endsWith(w));
@@ -9531,7 +9983,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         }
       } else if (!PAL.mode && !PAL.input.value && (e.key === '/' || e.key === '>' || e.key === '*')) {
         e.preventDefault();
-        PAL.mode = e.key;
+        openMode(e.key);
         renderPalette(false);
       }
     });
@@ -9649,6 +10101,8 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
   // What Enter does on a row, for the footer.
   function enterLabel(r) {
+    if (r && r.kind === 'const') return 'Go there';
+    if (r && (r.kind === 'sky' || r.kind === 'taste')) return r.kind === 'sky' ? 'Open' : '';
     if (!r) return !PAL.mode || PAL.mode === '/' ? 'Search' : '';
     if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
     if (r.kind === 'suggest') return 'Complete';
@@ -9673,15 +10127,17 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const d = PAL.detail;
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
-    if (!row) {
+    const inSky = PAL.settingsView === 'sky';
+    if (!row && !inSky) {
       d.appendChild(el('div', 'ds-detail-title', 'Command palette'));
       return;
     }
 
-    if (row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
-    if (row.kind === 'info') { renderInfoPane(d); return; }
-    if (row.kind === 'data') { renderDataPane(d); return; }
-    if (row.kind === 'sky') {
+    if (row && row.kind === 'sky' && !MOBILE) { renderSkySummary(d); return; }
+    if (!inSky && row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
+    if (!inSky && row.kind === 'info') { renderInfoPane(d); return; }
+    if (!inSky && row.kind === 'data') { renderDataPane(d); return; }
+    if (inSky || row.kind === 'sky') {
       try { renderSkyPane(d); } catch (e) {
         console.error('[Realbooru Enhancer] Sky:', e);
         { const h = el('div', 'rb-sky-hint', 'Sky error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(1, 6).map(stackLine).join('\n')); h.style.whiteSpace = 'pre-wrap'; d.appendChild(h); }
@@ -9759,11 +10215,12 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
 
     PAL.prefixRow.hidden = !!(prefix || PAL.settingsView);
     PAL.backdrop.querySelector('#rb-pal').classList.toggle('inner', PAL.prefixRow.hidden);
+    PAL.backdrop.querySelector('#rb-pal').classList.toggle('sky', PAL.settingsView === 'sky');
     PAL.prefixRow.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.prefix === prefix);
     });
 
-    const icoName = PAL.settingsView ? 'settings' : prefix === '>' ? 'cmd' : prefix === '*' ? 'heart' : 'search';
+    const icoName = PAL.settingsView === 'sky' ? 'constellation' : PAL.settingsView ? 'settings' : prefix === '>' ? 'cmd' : prefix === '*' ? 'heart' : 'search';
     PAL.modeIco.replaceChildren(iconNode(icoName, 18));
     if (PAL.lastIco && PAL.lastIco !== icoName) retrig(PAL.modeIco, 'rb-morph', 500);
     PAL.lastIco = icoName;
@@ -9811,6 +10268,8 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
         ico.appendChild(img);
       } else {
         ico.appendChild(iconNode(r.ico || 'search', 16));
+        if (r.tint) ico.style.color = r.tint;
+        if (r.dashed) ico.classList.add('rb-sky-new');
       }
 
       const txt = el('div', 'ds-row-txt');
@@ -9913,6 +10372,8 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     nodes.forEach((n, i) => { n.classList.toggle('sel', i === index); n.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
     placeHl();
     if (scroll && nodes[index]) nodes[index].scrollIntoView({ block: 'nearest' });
+    // The Sky keeps running while you move through its list.
+    if (PAL.settingsView === 'sky' && PAL.detail.querySelector('canvas.rb-sky')) { renderFoot(r); if (r) SKY.point(r.members); return; }
     if (!MOBILE || palDrilled()) renderDetail(r || null);
   }
 
@@ -9967,7 +10428,9 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       if (PAL.open) renderPalette(true);
       return;
     }
-    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
+    if (r.kind === 'sky') { if (!MOBILE) openSkyView(); return; }
+    if (r.kind === 'const') { SKY.fly(r.members); return; }
+    if (r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
     if (r.kind === 'suggest') {
       applySuggestion(r.value);
       return;

@@ -66,7 +66,6 @@
     const r = seededRandom(hashStr(n) ^ 0x9e3779b9);
     return { ph: r() * 6.283, tint: ['#ffffff', '#e4ecff', '#fff1d6', '#ffd6ea'][Math.floor(r() * 4)] };
   }
-  // A constellation nobody named is called after its two most favorited tags.
   // The satellite sends "HELLO GOONER" in Morse (50 ms per unit, about 6 s). One click at a time.
   const MORSE = { H: '....', E: '.', L: '.-..', O: '---', G: '--.', N: '-.', R: '.-.' };
   let morseUntil = 0;
@@ -115,13 +114,6 @@
   const SKY_WORDS = { sat: 'sat' };
   const SKY_FX = ['sat'];
   const SKY_FX_LABELS = ['Satellite'];
-  const SKY_SUFFIX = ['Belt', 'Crown', 'Drift', 'Veil', 'Arc', 'Nebula'];
-  function autoConstellationName(members) {
-    const nice = (n) => n.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    const top = [...members].sort((a, b) => (b.fav || 0) - (a.fav || 0) || a.n.localeCompare(b.n)).slice(0, 2);
-    const base = top.map((st) => nice(st.n)).join(' & ');
-    return members.length > 2 ? base + ' ' + SKY_SUFFIX[hashStr(members.map((m) => m.n).sort().join('|')) % SKY_SUFFIX.length] : base;
-  }
   function layoutStars(names, edgeKeys, fixed, pinned) {
     if (fixed) return names.map((n) => ({ n, nx: fixed.get(n)[0], ny: fixed.get(n)[1], ...starLook(n) }));
     const idx = new Map(names.map((n, i) => [n, i]));
@@ -183,37 +175,10 @@
     return m ? (m[1] || 'anon').slice(0, 28) + ' ' + m[2] + ':' + m[3] : x.trim().replace(/^at /, '').slice(0, 40);
   }
 
-  function renderSkyPane(d) {
-    const names = starTags();
-    const now = performance.now();
-    let fresh = 0;
-    // New stars arrive one after another instead of all at once.
-    names.forEach((n) => {
-      if (!SKY.seen.has(n)) { SKY.seen.add(n); SKY.grew.set(n, now + 250 + fresh++ * 160); }
-    });
-    d.classList.add('rb-pal-detail-sky');
-    const wrap = el('div', 'rb-sky-wrap');
-    const cv = el('canvas', 'rb-sky');
-    const tip = el('div', 'rb-sky-tip');
-    const zoomEl = el('div', 'rb-sky-zoom');
-    wrap.append(cv, tip, zoomEl);
-    if (!names.length) wrap.appendChild(el('div', 'rb-sky-hint', 'Star a tag to start your constellation'));
-    d.appendChild(wrap);
-
-    const ctx = cv.getContext('2d');
-    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    const [ar, ag, ab] = hexToRgb(settings.accentColor);
-    const accRgb = [ar, ag, ab];
-    const acc = (a) => 'rgba(' + ar + ',' + ag + ',' + ab + ',' + a.toFixed(3) + ')';
-
-    const nameSet = new Set(names);
+  // The stars with their places and the constellations they form. Unnamed constellations get a generated name.
+  function skyModel() {
+    const names = starTags(), nameSet = new Set(names);
     const edgeKeys = starLinks().filter((k) => k.split('|').every((x) => nameSet.has(x)));
-    edgeKeys.forEach((k) => {
-      if (SKY.edgeSeen.has(k)) return;
-      SKY.edgeSeen.add(k);
-      const [a, b] = k.split('|');
-      SKY.edgeGrew.set(k, Math.max(now, SKY.grew.get(a) || 0, SKY.grew.get(b) || 0) + 300);
-    });
     // Unstarring only removes a star, so the rest stay where they are; a new star or link re-lays the sky.
     const prev = SKY.layout;
     const reuse = prev && names.every((n) => prev.pos.has(n)) && edgeKeys.every((k) => prev.edges.has(k));
@@ -242,12 +207,50 @@
       groups.get(r).push(st);
     });
     const saved = starNames();
+    const taken = new Set(Object.values(saved));
     const clusters = [...groups.values()].filter((g) => g.length > 1).map((members) => {
+      members.sort((a, b) => b.fav - a.fav || a.n.localeCompare(b.n));
       const named = members.find((st) => saved[st.n]);
-      const auto = autoConstellationName(members);
+      const auto = freeSkyName(members.map((st) => st.n), taken)[0];
+      taken.add(auto);
       return { members, label: named ? saved[named.n] : auto, auto, isAuto: !named, hk: 0, lk: 0, cx: 0, cy: 0, rad: 0, top: 0, bot: 0 };
     });
     edges.forEach((e) => { e.cl = clusters.find((c) => c.members.includes(e.a)) || null; });
+    return { stars, edgeKeys, edges, clusters };
+  }
+
+  function renderSkyPane(d) {
+    const names = starTags();
+    const now = performance.now();
+    let fresh = 0;
+    // New stars arrive one after another instead of all at once.
+    names.forEach((n) => {
+      if (!SKY.seen.has(n)) { SKY.seen.add(n); SKY.grew.set(n, now + 250 + fresh++ * 160); }
+    });
+    d.classList.add('rb-pal-detail-sky');
+    const wrap = el('div', 'rb-sky-wrap');
+    const cv = el('canvas', 'rb-sky');
+    const tip = el('div', 'rb-sky-tip');
+    const zoomEl = el('div', 'rb-sky-zoom');
+    wrap.append(cv, tip, zoomEl);
+    if (!names.length) wrap.appendChild(el('div', 'rb-sky-hint', 'Star a tag to start your constellation'));
+    d.appendChild(wrap);
+
+    const ctx = cv.getContext('2d');
+    const calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const [ar, ag, ab] = hexToRgb(settings.accentColor);
+    const accRgb = [ar, ag, ab];
+    const acc = (a) => 'rgba(' + ar + ',' + ag + ',' + ab + ',' + a.toFixed(3) + ')';
+
+    const model = SKY.model || skyModel();
+    SKY.model = null;
+    const { stars, edgeKeys, edges, clusters } = model;
+    edgeKeys.forEach((k) => {
+      if (SKY.edgeSeen.has(k)) return;
+      SKY.edgeSeen.add(k);
+      const [a, b] = k.split('|');
+      SKY.edgeGrew.set(k, Math.max(now, SKY.grew.get(a) || 0, SKY.grew.get(b) || 0) + 300);
+    });
     const fontFam = window.getComputedStyle(wrap).fontFamily || 'system-ui';
 
     // Three depth layers of dust; nearer layers drift more when you pan and zoom.
@@ -274,6 +277,7 @@
     let orbitDown = -1, orbitHover = -1;
     let miniGeo = null, miniK = 0, miniDrag = false;
     let sat = null;
+    let pointed = null; // the constellation whose row is selected in the list
     let hideT = 0, drag = null, clDrag = null, starDrag = null, dropTarget = null, zoomT = 0, last = 0, nextShoot = now + 1800;
 
     // The still parts of the sky are painted once per size, not every frame.
@@ -362,7 +366,7 @@
     };
     const orbitAt = (x, y) => (focus ? focus.hit : []).findIndex((o) => o && Math.hypot(o.x - x, o.y - y) < o.r + 6);
     const clusterAt = (x, y) => clusters.find((cl) => Math.hypot(x - cl.cx, y - cl.cy) < cl.rad + 40) || null;
-    const hideTip = () => { hovered = null; hoveredCl = null; tip.classList.remove('on'); };
+    const hideTip = () => { hovered = null; hoveredCl = null; hoveredGhost = null; tip.classList.remove('on'); };
     const scheduleHide = () => { clearTimeout(hideT); hideT = setTimeout(() => { if (!renaming) hideTip(); }, 450); };
     const showTip = (s) => {
       tip.replaceChildren();
@@ -380,6 +384,125 @@
       tip.classList.toggle('up', up);
       tip.classList.add('on');
     };
+    // The suggestion: faint stars on dashed lines, in the nearest empty spot, with one bar to answer it.
+    const sug = PAL.settingsView === 'sky' || MOBILE ? currentSuggestion() : null;
+    const ghosts = [];
+    let ghostLinks = [], hoveredGhost = null;
+    if (sug) {
+      const base = [w, h], ring = 78, gap = (x, y) => Math.min(1e4, ...stars.map((s) => Math.hypot(s.nx * base[0] - x, s.ny * base[1] - y)));
+      let spot = [w / 2, h / 2], best = Infinity;
+      for (let gx = -0.8; gx <= 1.8; gx += 0.08) {
+        for (let gy = -0.8; gy <= 1.8; gy += 0.08) {
+          const x = gx * w, y = gy * h, far = Math.hypot(x - w / 2, y - h * 0.42);
+          if (far < best && gap(x, y) > ring + 85) { best = far; spot = [x, y]; }
+        }
+      }
+      const rnd = seededRandom(hashStr(sug.tags.join('|')));
+      sug.tags.forEach((n, i) => {
+        const an = (i / sug.tags.length) * TAU - 2.2 + rnd() * 0.5, len = ring * (0.75 + rnd() * 0.45);
+        ghosts.push({ n, nx: (spot[0] + Math.cos(an) * len * 1.25) / w, ny: (spot[1] + Math.sin(an) * len) / h });
+      });
+      ghostLinks = suggestionLinks(sug.tags).map((k) => k.map((n) => ghosts.find((g) => g.n === n)));
+      wrap.appendChild(suggestionBar());
+    }
+    const ghostAt = (x, y) => (focus ? null : ghosts.find((g) => { const [px, py] = pos(g); return Math.hypot(px - x, py - y) < 18; }) || null);
+    const showGhostTip = (g) => {
+      tip.replaceChildren(el('span', 'rb-sky-name', g.n.replace(/_/g, ' ')));
+      const no = el('button', 'rb-sky-mini');
+      no.type = 'button';
+      setTip(no, 'Never suggest this tag');
+      no.appendChild(iconNode('x', 14));
+      no.addEventListener('click', () => { sugSkip('tags', g.n); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); });
+      tip.append(no);
+      const [px, py] = pos(g);
+      tip.style.left = clampTo(px, 110, w - 110) + 'px';
+      tip.style.top = py + 'px';
+      tip.style.setProperty('--bridge', '20px');
+      tip.classList.remove('up');
+      tip.classList.add('on');
+    };
+    function suggestionBar() {
+      const bar = el('div', 'rb-sky-ask'), text = el('div', 'rb-sky-ask-text'), btns = el('div', 'rb-sky-ask-btns');
+      const pill = (label, cls, fn) => { const b = el('button', 'rb-sky-pill' + cls, label); b.type = 'button'; b.addEventListener('click', fn); return b; };
+      const setName = (name) => { SKY.sug.name = name; renameSkyRow(sug.tags[0], name); };
+      let input = null;
+      const accept = () => { if (input) setName(input.value.trim() || SKY.sug.name); acceptSuggestion(sug.tags, ghosts.map((g) => [g.nx, g.ny]), SKY.sug.name); focusPalInput(); };
+      const draw = (editing) => {
+        text.replaceChildren();
+        input = null;
+        if (editing) {
+          input = text.appendChild(el('input', 'rb-sky-input'));
+          input.type = 'text';
+          input.maxLength = 40;
+          input.value = SKY.sug.name;
+          input.setAttribute('aria-label', 'Constellation name');
+          input.addEventListener('keydown', (e) => {
+            e.stopPropagation();
+            if (e.key === 'Enter') accept();
+            else if (e.key === 'Escape') { e.preventDefault(); draw(false); focusPalInput(); }
+          });
+          setTimeout(() => { if (input) { input.focus(); input.select(); } }, 0);
+        } else {
+          text.append(el('b', null, SKY.sug.name + '?'), el('span', 'rb-sky-ask-tags', sug.tags.map((t) => t.replace(/_/g, ' ')).join(', ')), el('i', null, skyNote(sug.tags, sug.n)));
+        }
+        const other = pill('', ' ico', () => {
+          const [name, turn] = freeSkyName(sug.tags, new Set([...clusters.map((cl) => cl.label), SKY.sug.name]), SKY.sug.turn + 1);
+          SKY.sug.turn = turn;
+          setName(name);
+          draw(false);
+          focusPalInput();
+        });
+        other.appendChild(iconNode('shuffle', 16));
+        setTip(other, 'Another name');
+        btns.replaceChildren(pill('Accept', ' on', accept), pill(editing ? 'Cancel' : 'Rename', '', () => draw(!editing)), other,
+          pill('Dismiss', '', () => { sugSkip('groups', [...sug.tags].sort().join('|')); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); }));
+      };
+      bar.append(text, btns);
+      if (!SKY.sug.name) SKY.sug.name = suggestionName(model);
+      draw(false);
+      return bar;
+    }
+    const drawGhosts = (t) => {
+      const k = clamp01((t - SKY.sug.at) / 600) * (focus ? 1 - clamp01(focus.k) : 1);
+      if (k <= 0) return;
+      const lit = pointed === sug.tags || !!hoveredGhost;
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.setLineDash([5, 6]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(214,224,255,' + (lit ? 0.75 : 0.42) + ')';
+      ghostLinks.forEach(([a, b]) => { ctx.beginPath(); ctx.moveTo(...pos(a)); ctx.lineTo(...pos(b)); ctx.stroke(); });
+      ctx.setLineDash([]);
+      ghosts.forEach((g) => {
+        const [x, y] = pos(g);
+        skyGlow(ctx, x, y, 16, [214, 224, 255], g === hoveredGhost ? 0.6 : 0.25);
+        ctx.fillStyle = 'rgba(20,26,60,.9)';
+        ctx.beginPath();
+        ctx.arc(x, y, 4, 0, TAU);
+        ctx.fill();
+        ctx.stroke();
+      });
+      ctx.restore();
+    };
+    // The list beside the Sky talks to it through these two.
+    const fly = (members) => {
+      closeFocus();
+      hideTip();
+      const at = [...stars, ...ghosts].filter((s) => members.includes(s.n));
+      if (!at.length) return;
+      const mean = (key) => at.reduce((a, s) => a + s[key], 0) / at.length;
+      goal.s = Math.max(goal.s, 1);
+      goal.ox = w / 2 - mean('nx') * w * goal.s;
+      goal.oy = h * (ghosts.length ? 0.42 : 0.5) - mean('ny') * h * goal.s;
+      fit(goal);
+    };
+    SKY.fly = (members) => { if (cv.isConnected) fly(members); };
+    SKY.point = (members) => { pointed = members; };
+    // A suggestion that lands out of view is brought in, after an accepted one had its moment.
+    if (ghosts.length) setTimeout(() => {
+      const hidden = ghosts.some((g) => { const [x, y] = pos(g); return x < 20 || x > w - 20 || y < 20 || y > h - wrap.querySelector('.rb-sky-ask').offsetHeight - 30; });
+      if (cv.isConnected && hidden && !focus && !drag && !starDrag && !clDrag) fly(sug.tags);
+    }, SKY.keep ? 2200 : 700);
     const beginRename = (cl, btn) => {
       renaming = true;
       const input = el('input', 'rb-sky-input');
@@ -399,6 +522,7 @@
           cl.label = custom ? text : cl.auto;
           cl.isAuto = !custom;
           nameConstellation(cl.members.map((st) => st.n), custom ? text : '');
+          renameSkyRow(cl.members[0].n, cl.label);
         }
         if (tip.isConnected) showClusterTip(cl);
       };
@@ -415,7 +539,19 @@
       label.type = 'button';
       setTip(label, 'Rename constellation');
       label.addEventListener('click', () => beginRename(cl, label));
-      tip.append(label);
+      const other = el('button', 'rb-sky-mini');
+      other.type = 'button';
+      setTip(other, 'Another name');
+      other.appendChild(iconNode('shuffle', 14));
+      other.addEventListener('click', () => {
+        const tags = cl.members.map((st) => st.n);
+        const [name, turn] = freeSkyName(tags, new Set(clusters.map((c) => c.label)), (cl.turn || 0) + 1);
+        Object.assign(cl, { turn, label: name, isAuto: name === cl.auto });
+        nameConstellation(tags, cl.isAuto ? '' : name);
+        renameSkyRow(tags[0], name);
+        showClusterTip(cl);
+      });
+      tip.append(label, other);
       const up = cl.bot > h * 0.78;
       tip.style.left = clampTo(cl.cx, 130, w - 130) + 'px';
       tip.style.top = (up ? cl.top : cl.bot + 8) + 'px';
@@ -439,6 +575,7 @@
     const closeFocus = () => {
       if (!cv.isConnected || !focus || !focus.goal) return false;
       focus.goal = 0;
+      wrap.classList.remove('focused');
       focusUi.classList.remove('on');
       backBtn.classList.remove('on');
       return true;
@@ -476,6 +613,7 @@
       }
       btns.append(mk('starOff', 'Unstar', () => toggleStarTag(st.n)));
       focusUi.append(text, btns);
+      wrap.classList.add('focused');
       requestAnimationFrame(() => { focusUi.classList.add('on'); backBtn.classList.add('on'); });
       setTimeout(focusPalInput, 0);
     };
@@ -500,6 +638,8 @@
       if (focus) { closeFocus(); return; }
       hideTip();
       const grab = starAt(x, y);
+      const ghost = grab ? null : ghostAt(x, y);
+      if (ghost) { hoveredGhost = ghost; showGhostTip(ghost); return; }
       if (grab) {
         starDrag = { s: grab, x0: x, y0: y, moved: false };
         cv.style.cursor = 'grabbing';
@@ -599,7 +739,15 @@
       if (orbitHover >= 0) { clearTimeout(hideT); cv.style.cursor = 'pointer'; return; }
       if (focus) { cv.style.cursor = 'default'; return; }
       const best = starAt(x, y);
-      const near = best ? null : clusterAt(x, y);
+      const ghost = best ? null : ghostAt(x, y);
+      if (ghost) {
+        clearTimeout(hideT);
+        cv.style.cursor = 'pointer';
+        if (hoveredGhost !== ghost) { hideTip(); hoveredGhost = ghost; showGhostTip(ghost); }
+        return;
+      }
+      if (best) hoveredGhost = null;
+      const near = best || hoveredGhost ? null : clusterAt(x, y);
       cv.style.cursor = best ? 'pointer' : 'grab';
       if (best) {
         clearTimeout(hideT);
@@ -609,7 +757,7 @@
         clearTimeout(hideT);
         hovered = null;
         if (hoveredCl !== near) { hoveredCl = near; showClusterTip(near); }
-      } else if (hovered || hoveredCl) {
+      } else if (hovered || hoveredCl || hoveredGhost) {
         scheduleHide();
       }
     });
@@ -795,7 +943,7 @@
         cl.members.forEach((st) => { const [px, py] = pos(st); rad = Math.max(rad, Math.hypot(px - cx, py - cy)); });
         Object.assign(cl, { cx, cy, rad, top, bot });
         cl.hk += ((cl === hoveredCl ? 1 : 0) - cl.hk) * Math.min(1, dt * 0.01);
-        const lit = cl === hoveredCl || (!!hovered && cl.members.includes(hovered)) || (!!starDrag && cl.members.includes(starDrag.s)) || (!!clDrag && clDrag.cl === cl);
+        const lit = cl === hoveredCl || (!!pointed && pointed.includes(cl.members[0].n)) || (!!hovered && cl.members.includes(hovered)) || (!!starDrag && cl.members.includes(starDrag.s)) || (!!clDrag && clDrag.cl === cl);
         cl.lk += ((lit ? 1 : 0) - cl.lk) * Math.min(1, dt * 0.012);
         const born = clamp01((t - arrive) / 1200);
         skyGlow(ctx, cx, cy, rad + 80, accRgb, (0.1 + 0.08 * cl.hk) * born * (calm ? 1 : 0.8 + 0.2 * Math.sin(t / 2400 + gi)));
@@ -900,6 +1048,7 @@
         }
       });
 
+      if (sug) drawGhosts(t);
       if (fk > 0.01) {
         ctx.fillStyle = 'rgba(4,5,15,' + (0.72 * fk).toFixed(3) + ')';
         ctx.fillRect(0, 0, w, h);
@@ -919,7 +1068,7 @@
             }
           }
         }
-        const isHover = (!!hovered && hovered.n === s.n) || (!!starDrag && starDrag.s === s);
+        const isHover = (!!hovered && hovered.n === s.n) || (!!pointed && pointed.length === 1 && pointed[0] === s.n) || (!!starDrag && starDrag.s === s);
         s.hk += ((isHover ? 1 : 0) - s.hk) * Math.min(1, dt * 0.015);
         const linked = !!hovered && edges.some((e) => (e.a.n === hovered.n && e.b.n === s.n) || (e.b.n === hovered.n && e.a.n === s.n));
         const isFocus = !!focus && focus.s === s;

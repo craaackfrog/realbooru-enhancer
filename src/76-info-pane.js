@@ -1,6 +1,6 @@
   // One-click settings snapshot: settings and small prefs only, never the big caches.
   const SETTINGS_BACKUP_KEY = 'rb_settings_backup';
-  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
+  const PREF_KEYS = ['rb_search_pins', 'rb_star_names', 'rb_star_pos', 'rb_star_cuts', 'rb_star_links', 'rb_star_tags', 'rb_sky_sug', 'rb_player_mute', 'rb_insight_off', 'rb_feed_less', 'rb_feed_off', 'rb_feed_on', 'rb_feed_add'];
   function backupSettings(quiet) {
     const data = {};
     [...Object.keys(defaults), ...PREF_KEYS].forEach((k) => { const v = GM_getValue(k); if (v !== undefined) data[k] = v; });
@@ -22,7 +22,7 @@
   // Stored caches, with sizes and a clear button each. Clearing never touches your account.
   const CACHES = [
     ['Favorites list', ['rb_site_favs']], ['Scanned tags', ['rb_fav_tags', 'rb_tag_types']],
-    ['Search history', ['rb_search_history']], ['Favorite log', ['rb_fav_log', 'rb_fav_at']], ['Insights', ['rb_insight_off', 'rb_taste_snap']],
+    ['Search history', ['rb_search_history']], ['Favorite log', ['rb_fav_log', 'rb_fav_at']], ['Insights', ['rb_insight_off', 'rb_taste_snap']], ['Dismissed Sky suggestions', ['rb_sky_sug']],
     ['Personal feed', ['rb_feed', 'rb_feed_seen']],
   ];
   const cacheBytes = (keys) => keys.reduce((a, k) => { const v = GM_getValue(k); return a + (v === undefined ? 0 : jstr(v).length); }, 0);
@@ -87,7 +87,7 @@
 
   const kb = (n) => (n < 1024 ? n + ' B' : (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB');
 
-  const VIEW_NAMES = { root: 'Settings', font: 'Font', logo: 'Logo font', cfont: 'Custom font' };
+  const VIEW_NAMES = { root: 'Settings', font: 'Font', logo: 'Logo font', cfont: 'Custom font', sky: 'Sky' };
 
   // Opens a settings page. It remembers the row it was opened from, so leaving returns there.
   function openSettingsView(view) {
@@ -170,6 +170,7 @@
   function buildRows() {
     const { prefix, text } = parseQuery();
 
+    if (PAL.settingsView === 'sky') return skyRows();
     if (PAL.settingsView) return settingsRows();
     if (prefix === '>') return commandModeRows(text);
 
@@ -234,7 +235,7 @@
     }
 
     const starCount = starTags().length;
-    rows.push({ kind: 'sky', title: 'Favorite Constellation', sub: starCount + (starCount === 1 ? ' star' : ' stars'), ico: 'star' });
+    rows.push({ kind: 'sky', id: 'sky', title: 'Favorite Constellation', sub: starCount + (starCount === 1 ? ' star' : ' stars'), ico: 'star' });
     rows.push({ kind: 'taste', title: 'Taste', sub: FAVS.items.length + ' favorites', ico: 'heart' });
     const pins = pinnedRows('');
     if (pins.length) {

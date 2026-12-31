@@ -129,7 +129,7 @@
       if (e.isComposing) return;
       // With the Sky on screen, letters do not search: they spell Easter egg words instead.
       const cvs = PAL.detail.querySelector('canvas.rb-sky');
-      if (cvs && cvs.isConnected && !PAL.input.value && !PAL.mode && /^[a-z]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (cvs && cvs.isConnected && !PAL.input.value && !PAL.mode && /^[a-z ]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
         SKY.typed = ((SKY.typed || '') + e.key.toLowerCase()).slice(-6);
         const hit = Object.keys(SKY_WORDS).find((w) => SKY.typed.endsWith(w));
@@ -181,7 +181,7 @@
         }
       } else if (!PAL.mode && !PAL.input.value && (e.key === '/' || e.key === '>' || e.key === '*')) {
         e.preventDefault();
-        PAL.mode = e.key;
+        openMode(e.key);
         renderPalette(false);
       }
     });
@@ -299,6 +299,8 @@
 
   // What Enter does on a row, for the footer.
   function enterLabel(r) {
+    if (r && r.kind === 'const') return 'Go there';
+    if (r && (r.kind === 'sky' || r.kind === 'taste')) return r.kind === 'sky' ? 'Open' : '';
     if (!r) return !PAL.mode || PAL.mode === '/' ? 'Search' : '';
     if (r.kind === 'post' || r.kind === 'fav') return 'Open in viewer';
     if (r.kind === 'suggest') return 'Complete';
@@ -323,15 +325,17 @@
     const d = PAL.detail;
     d.textContent = '';
     d.classList.remove('rb-pal-detail-sky');
-    if (!row) {
+    const inSky = PAL.settingsView === 'sky';
+    if (!row && !inSky) {
       d.appendChild(el('div', 'ds-detail-title', 'Command palette'));
       return;
     }
 
-    if (row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
-    if (row.kind === 'info') { renderInfoPane(d); return; }
-    if (row.kind === 'data') { renderDataPane(d); return; }
-    if (row.kind === 'sky') {
+    if (row && row.kind === 'sky' && !MOBILE) { renderSkySummary(d); return; }
+    if (!inSky && row.kind === 'form') { renderCustomFontForm(d, row.target); return; }
+    if (!inSky && row.kind === 'info') { renderInfoPane(d); return; }
+    if (!inSky && row.kind === 'data') { renderDataPane(d); return; }
+    if (inSky || row.kind === 'sky') {
       try { renderSkyPane(d); } catch (e) {
         console.error('[Realbooru Enhancer] Sky:', e);
         { const h = el('div', 'rb-sky-hint', 'Sky error: ' + (e && e.message ? e.message : e) + '\n' + String(e && e.stack || '').split('\n').slice(1, 6).map(stackLine).join('\n')); h.style.whiteSpace = 'pre-wrap'; d.appendChild(h); }
@@ -409,11 +413,12 @@
 
     PAL.prefixRow.hidden = !!(prefix || PAL.settingsView);
     PAL.backdrop.querySelector('#rb-pal').classList.toggle('inner', PAL.prefixRow.hidden);
+    PAL.backdrop.querySelector('#rb-pal').classList.toggle('sky', PAL.settingsView === 'sky');
     PAL.prefixRow.querySelectorAll('button').forEach((b) => {
       b.classList.toggle('on', b.dataset.prefix === prefix);
     });
 
-    const icoName = PAL.settingsView ? 'settings' : prefix === '>' ? 'cmd' : prefix === '*' ? 'heart' : 'search';
+    const icoName = PAL.settingsView === 'sky' ? 'constellation' : PAL.settingsView ? 'settings' : prefix === '>' ? 'cmd' : prefix === '*' ? 'heart' : 'search';
     PAL.modeIco.replaceChildren(iconNode(icoName, 18));
     if (PAL.lastIco && PAL.lastIco !== icoName) retrig(PAL.modeIco, 'rb-morph', 500);
     PAL.lastIco = icoName;
@@ -461,6 +466,8 @@
         ico.appendChild(img);
       } else {
         ico.appendChild(iconNode(r.ico || 'search', 16));
+        if (r.tint) ico.style.color = r.tint;
+        if (r.dashed) ico.classList.add('rb-sky-new');
       }
 
       const txt = el('div', 'ds-row-txt');
@@ -563,6 +570,8 @@
     nodes.forEach((n, i) => { n.classList.toggle('sel', i === index); n.setAttribute('aria-selected', i === index ? 'true' : 'false'); });
     placeHl();
     if (scroll && nodes[index]) nodes[index].scrollIntoView({ block: 'nearest' });
+    // The Sky keeps running while you move through its list.
+    if (PAL.settingsView === 'sky' && PAL.detail.querySelector('canvas.rb-sky')) { renderFoot(r); if (r) SKY.point(r.members); return; }
     if (!MOBILE || palDrilled()) renderDetail(r || null);
   }
 
@@ -617,7 +626,9 @@
       if (PAL.open) renderPalette(true);
       return;
     }
-    if (r.kind === 'sky' || r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
+    if (r.kind === 'sky') { if (!MOBILE) openSkyView(); return; }
+    if (r.kind === 'const') { SKY.fly(r.members); return; }
+    if (r.kind === 'taste' || r.kind === 'info' || r.kind === 'data' || r.kind === 'form') return;
     if (r.kind === 'suggest') {
       applySuggestion(r.value);
       return;
