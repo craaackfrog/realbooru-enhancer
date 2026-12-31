@@ -45,8 +45,8 @@
   }
 
   function setupBack() {
-    window.addEventListener('beforeunload', () => { BACK.leaving = true; });
-    window.addEventListener('pageshow', () => { BACK.leaving = false; });
+    window.addEventListener('beforeunload', () => { BACK.leaving = true; setTimeout(() => { BACK.leaving = false; }, 3000); });
+    window.addEventListener('pageshow', () => { BACK.leaving = false; syncBack(); });
     window.addEventListener('popstate', (e) => {
       BACK.n = (e.state && e.state.rbBack) || 0;
       if (BACK.popping) BACK.popping = false;

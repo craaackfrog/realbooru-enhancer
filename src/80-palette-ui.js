@@ -584,6 +584,13 @@
     focusPalInput();
   }
 
+  // A tapped tag opens where Settings says. On the page, the viewer stays open for the way back.
+  function openTag(q) {
+    if (settings[MOBILE ? 'tagsPhone' : 'tagsDesktop'] === 'page') { openSearch(q, true); return; }
+    closeViewer();
+    loadQueryInPalette(q);
+  }
+
   // Enter loads the search here. navigate = true (Ctrl+Enter) opens it on the site, same tab.
   function openSearch(q, navigate) {
     const query = queryTokens(q).join(' ');

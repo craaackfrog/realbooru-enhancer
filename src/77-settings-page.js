@@ -163,6 +163,10 @@
           },
         }),
       ]],
+      ['Tags', [
+        setSegment('tagsPhone', 'search', 'Tags on phones', '', 'Where the results open when you tap a tag on a phone or tablet: here in the palette, or on the site\'s own page.', [['palette', 'Palette'], ['page', 'Page']], { words: 'tag results mobile open search' }),
+        setSegment('tagsDesktop', 'search', 'Tags on desktop', '', 'Where the results open when you click a tag on a computer: here in the palette, or on the site\'s own page.', [['palette', 'Palette'], ['page', 'Page']], { words: 'tag results computer open search' }),
+      ]],
       ['Infinite scroll', [
         setSwitch('infiniteSite', 'refresh', 'In the grid', 'Next page near the bottom', 'Loads the next page of the grid before you reach the end.', { words: 'site auto load' }),
         setSwitch('infiniteViewer', 'refresh', 'In the viewer', 'Past the last post', 'Loads the next page when you browse past the last post.', { words: 'auto load' }),

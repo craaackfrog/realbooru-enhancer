@@ -10,8 +10,7 @@
     chip.addEventListener('click', (e) => {
       e.stopPropagation();
       if (e.target.closest('.rb-tag-star')) { e.preventDefault(); toggleStarTag(name); return; }
-      closeViewer();
-      loadQueryInPalette(name);
+      openTag(name);
     });
     // Touch has no hover: press and hold widens the chip.
     let timer = 0;

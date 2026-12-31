@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.62.0
+// @version      1.63.0
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.62.0';
+  const VERSION = '1.63.0';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -450,6 +450,9 @@ return { VERSION, CSS, el, footer, bindTips, hideTip, range, setRange, info };
     debugBlurPx: 4,
     siteTheme: true,
     homeFeed: true,
+    // Where a tapped tag shows its results: palette | page.
+    tagsPhone: 'palette',
+    tagsDesktop: 'palette',
     devOrbitDots: 5,
     devFocusPhotos: 8,
     devDust: 1,
@@ -4097,7 +4100,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         b.addEventListener('click', fn);
         return b;
       };
-      btns.append(mk('search', 'Search this tag', () => loadQueryInPalette(st.n)));
+      btns.append(mk('search', 'Search this tag', () => openTag(st.n)));
       if (edgeKeys.some((k) => k.split('|').includes(st.n))) {
         btns.append(mk('x', 'Remove from constellation', () => {
           detachStar(st.n);
@@ -4908,7 +4911,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
     const say = (key, arr) => arr[hashStr(key) % arr.length];
     const share = (arr, t) => arr.filter((s) => s.has(t)).length / (arr.length || 1);
-    const search = (t) => ({ label: 'Search', run: () => loadQueryInPalette(t) });
+    const search = (t) => ({ label: 'Search', run: () => openTag(t) });
     const addStar = (t) => (stars.has(t) ? null : { label: 'Add to Sky', run: () => toggleStarTag(t) });
     const out = [];
     const put = (pr, kind, key, text, action) => { if (!off[key]) out.push({ pr, kind, key, text, action: action || null }); };
@@ -5242,7 +5245,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         if (isStarTag(tag)) name.appendChild(iconNode('star', 11));
         name.appendChild(document.createTextNode(tag.replace(/_/g, ' ')));
         row.append(fill, name, el('span', 'rb-taste-n', String(n)));
-        row.addEventListener('click', () => loadQueryInPalette(tag));
+        row.addEventListener('click', () => openTag(tag));
         host.appendChild(row);
       });
     };
@@ -5324,8 +5327,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     chip.addEventListener('click', (e) => {
       e.stopPropagation();
       if (e.target.closest('.rb-tag-star')) { e.preventDefault(); toggleStarTag(name); return; }
-      closeViewer();
-      loadQueryInPalette(name);
+      openTag(name);
     });
     // Touch has no hover: press and hold widens the chip.
     let timer = 0;
@@ -6266,8 +6268,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
   }
 
   function setupBack() {
-    window.addEventListener('beforeunload', () => { BACK.leaving = true; });
-    window.addEventListener('pageshow', () => { BACK.leaving = false; });
+    window.addEventListener('beforeunload', () => { BACK.leaving = true; setTimeout(() => { BACK.leaving = false; }, 3000); });
+    window.addEventListener('pageshow', () => { BACK.leaving = false; syncBack(); });
     window.addEventListener('popstate', (e) => {
       BACK.n = (e.state && e.state.rbBack) || 0;
       if (BACK.popping) BACK.popping = false;
@@ -9249,6 +9251,10 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
           },
         }),
       ]],
+      ['Tags', [
+        setSegment('tagsPhone', 'search', 'Tags on phones', '', 'Where the results open when you tap a tag on a phone or tablet: here in the palette, or on the site\'s own page.', [['palette', 'Palette'], ['page', 'Page']], { words: 'tag results mobile open search' }),
+        setSegment('tagsDesktop', 'search', 'Tags on desktop', '', 'Where the results open when you click a tag on a computer: here in the palette, or on the site\'s own page.', [['palette', 'Palette'], ['page', 'Page']], { words: 'tag results computer open search' }),
+      ]],
       ['Infinite scroll', [
         setSwitch('infiniteSite', 'refresh', 'In the grid', 'Next page near the bottom', 'Loads the next page of the grid before you reach the end.', { words: 'site auto load' }),
         setSwitch('infiniteViewer', 'refresh', 'In the viewer', 'Past the last post', 'Loads the next page when you browse past the last post.', { words: 'auto load' }),
@@ -9897,6 +9903,13 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     renderPalette(false);
     scheduleRemote();
     focusPalInput();
+  }
+
+  // A tapped tag opens where Settings says. On the page, the viewer stays open for the way back.
+  function openTag(q) {
+    if (settings[MOBILE ? 'tagsPhone' : 'tagsDesktop'] === 'page') { openSearch(q, true); return; }
+    closeViewer();
+    loadQueryInPalette(q);
   }
 
   // Enter loads the search here. navigate = true (Ctrl+Enter) opens it on the site, same tab.

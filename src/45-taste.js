@@ -99,7 +99,7 @@
     const pct = (n, of) => (of ? Math.round((n / of) * 100) : 0);
     const say = (key, arr) => arr[hashStr(key) % arr.length];
     const share = (arr, t) => arr.filter((s) => s.has(t)).length / (arr.length || 1);
-    const search = (t) => ({ label: 'Search', run: () => loadQueryInPalette(t) });
+    const search = (t) => ({ label: 'Search', run: () => openTag(t) });
     const addStar = (t) => (stars.has(t) ? null : { label: 'Add to Sky', run: () => toggleStarTag(t) });
     const out = [];
     const put = (pr, kind, key, text, action) => { if (!off[key]) out.push({ pr, kind, key, text, action: action || null }); };
@@ -433,7 +433,7 @@
         if (isStarTag(tag)) name.appendChild(iconNode('star', 11));
         name.appendChild(document.createTextNode(tag.replace(/_/g, ' ')));
         row.append(fill, name, el('span', 'rb-taste-n', String(n)));
-        row.addEventListener('click', () => loadQueryInPalette(tag));
+        row.addEventListener('click', () => openTag(tag));
         host.appendChild(row);
       });
     };

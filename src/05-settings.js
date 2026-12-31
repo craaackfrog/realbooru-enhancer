@@ -18,6 +18,9 @@
     debugBlurPx: 4,
     siteTheme: true,
     homeFeed: true,
+    // Where a tapped tag shows its results: palette | page.
+    tagsPhone: 'palette',
+    tagsDesktop: 'palette',
     devOrbitDots: 5,
     devFocusPhotos: 8,
     devDust: 1,

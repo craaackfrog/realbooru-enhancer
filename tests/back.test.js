@@ -6,7 +6,7 @@ const SRC = fs.readFileSync(path.join(ROOT, 'dist', `realbooru-enhancer.${VER}.u
 let pass = 0, fail = 0; const ok = (c, m) => { c ? pass++ : fail++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='200'/%3E";
 const LIST = `<!doctype html><html><head><title>Realbooru</title></head><body><div id="header"></div><div class="items">${Array.from({ length: 40 }, (_, i) => i + 1).map((i) => `<div class="col thumb" id="s${i}"><a id="p${i}" href="index.php?page=post&s=view&id=${i}"><img width="150" height="200" src="${IMG}" title="orange, glow"></a></div>`).join('')}</div></body></html>`;
-const POST = `<!doctype html><html><head><title>Realbooru</title></head><body><div id="header"></div><img id="image" src="${IMG}"><div id="tagLink">Posted at 2026-12-24 21:14:08 by demo <a class="tag-type-general" href="index.php?page=post&s=list&tags=orange">orange</a> <a class="tag-type-general" href="index.php?page=post&s=list&tags=glow">glow</a></div></body></html>`;
+const POST = `<!doctype html><html><head><title>Realbooru</title></head><body><div id="header"></div><div class="container"><div class="row"><div class="col-md-7"><img id="image" src="${IMG}"></div><div class="col-md-5"><div id="tagLink">Posted at 2026-12-24 21:14:08 by demo <a class="tag-type-general" href="index.php?page=post&s=list&tags=orange">orange</a> <a class="tag-type-general" href="index.php?page=post&s=list&tags=glow">glow</a></div></div></div></div></body></html>`;
 const PHONE = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' };
 
 (async () => {
@@ -60,7 +60,29 @@ const PHONE = { viewport: { width: 360, height: 780 }, hasTouch: true, isMobile:
     await p.back(); ok(p.url().endsWith('/start'), `${name}: with nothing open, back leaves the page`);
     ok(!p.errs.length, `${name}: no errors ` + p.errs.join('\n'));
   };
-  await Promise.all([run('phone', PHONE), run('desktop', {})]);
+  // Tag results: each device follows its own setting, and not the other's.
+  const tags = async (name, opt, mine, other) => {
+    const go = async (store, post) => {
+      const p = await open(opt, store);
+      if (post) { await p.goto('https://realbooru.com/index.php?page=post&s=view&id=5'); await p.waitForTimeout(500); await p.press('.rb-tag-link[data-tag="glow"]'); return p; }
+      await p.press('#s1 img'); await p.press('.rb-modal [aria-label*="nfo"]'); await p.waitForTimeout(400); await p.press('.rb-modal .rb-tag-link[data-tag="glow"]'); return p;
+    };
+    const res = (p) => /s=list&tags=glow/.test(p.url());
+    let p = await go({ [other]: 'page' }, true); ok(await p.pal() && !res(p), `${name}: a tag opens in the palette by default`);
+    p = await go({ [mine]: 'page' }, true); ok(!await p.pal() && res(p), `${name}: or on the page ` + p.url());
+    if (opt.hasTouch) {
+      p = await go({ [mine]: 'page' }); ok(res(p), `${name}: from the viewer too ` + p.url());
+      await p.back(); await p.waitForTimeout(400); ok(/tags=orange/.test(p.url()), `${name}: and back returns`);
+      p = await go({}); ok(await p.pal() && !await p.viewer(), `${name}: from the viewer to the palette`);
+      await p.back(); ok(!await p.pal() && /tags=orange/.test(p.url()), `${name}: back then closes the palette`);
+    }
+    ok(!p.errs.length, `${name}: no errors in the last page ` + p.errs.join('\n'));
+    p = await open(opt); await p.press(PAL); await p.row('Settings');
+    ok((await p.titles()).filter((t) => /^Tags on/.test(t)).length === 2, `${name}: both choices are in Settings`);
+    await p.press('#rb-pal-list .ds-row:has(.ds-row-title:text-is("Tags on phones")) .ds-seg button:text-is("Page")'); ok(await p.evaluate(() => window.__S.tagsPhone) === 'page', `${name}: and a choice is saved`);
+    ok(!p.errs.length, `${name}: no errors ` + p.errs.join('\n'));
+  };
+  await Promise.all([run('phone', PHONE), run('desktop', {}), tags('tags on a phone', PHONE, 'tagsPhone', 'tagsDesktop'), tags('tags on desktop', {}, 'tagsDesktop', 'tagsPhone')]);
   await browser.close();
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

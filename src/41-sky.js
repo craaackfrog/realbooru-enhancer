@@ -467,7 +467,7 @@
         b.addEventListener('click', fn);
         return b;
       };
-      btns.append(mk('search', 'Search this tag', () => loadQueryInPalette(st.n)));
+      btns.append(mk('search', 'Search this tag', () => openTag(st.n)));
       if (edgeKeys.some((k) => k.split('|').includes(st.n))) {
         btns.append(mk('x', 'Remove from constellation', () => {
           detachStar(st.n);
