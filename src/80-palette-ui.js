@@ -466,7 +466,7 @@
         ico.appendChild(img);
       } else {
         ico.appendChild(iconNode(r.ico || 'search', 16));
-        if (r.tint) ico.style.color = r.tint;
+        if (r.tint) ico.style.color = 'color-mix(in srgb, ' + r.tint + ' 80%, #fff)';
         if (r.dashed) ico.classList.add('rb-sky-new');
       }
 

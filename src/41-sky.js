@@ -3,6 +3,7 @@
   // The map is bigger than the pane: one canvas of room on every side (3 x 3 canvases), zoom out to 0.3x to see it all.
   const SKY_PAD = 1;
   const SKY_MIN_ZOOM = 0.3;
+  const SKY_TINTS = ['#c2674a', '#5e8f86', '#8b9a4a', '#5a74a0', '#c99a3f', '#8a5a86', '#b0607a', '#4f8f6a'];
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
   const clampTo = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const TAU = Math.PI * 2;
@@ -216,6 +217,13 @@
       return { members, label: named ? saved[named.n] : auto, auto, isAuto: !named, hk: 0, lk: 0, cx: 0, cy: 0, rad: 0, top: 0, bot: 0 };
     });
     edges.forEach((e) => { e.cl = clusters.find((c) => c.members.includes(e.a)) || null; });
+    // Its color in the list and on the antique map. Neighbours in the list never share one.
+    let last = -1;
+    clusters.forEach((cl) => {
+      let i = hashStr(cl.members[0].n) % SKY_TINTS.length;
+      if (i === last) i = (i + 1) % SKY_TINTS.length;
+      cl.tint = SKY_TINTS[last = i];
+    });
     return { stars, edgeKeys, edges, clusters };
   }
 
@@ -266,6 +274,10 @@
     const goal = { ...cam };
     if (SKY.keep) cv.classList.add('rb-sky-still');
     const bg = document.createElement('canvas');
+    const antique = antiqueSky();
+    wrap.classList.toggle('antique', antique);
+    const minZoom = antique ? 1 / (1 + 2 * SKY_PAD) : SKY_MIN_ZOOM; // the paper always fills the pane
+    const lite = antique ? MAP_INK.join(',') : '255,255,255';
     const shoots = [];
     const parts = [];
     const burst = new Set();
@@ -311,7 +323,7 @@
     };
     // Keep the map covering the pane: centred when zoomed out, never dragged past its edges.
     const fit = (v) => {
-      v.s = clampTo(v.s, SKY_MIN_ZOOM, 4);
+      v.s = clampTo(v.s, minZoom, 4);
       const ww = (1 + 2 * SKY_PAD) * w * v.s;
       const wh = (1 + 2 * SKY_PAD) * h * v.s;
       v.ox = ww <= w ? (w - w * v.s) / 2 : clampTo(v.ox, w - (1 + SKY_PAD) * w * v.s, SKY_PAD * w * v.s);
@@ -407,7 +419,7 @@
     }
     const ghostAt = (x, y) => (focus ? null : ghosts.find((g) => { const [px, py] = pos(g); return Math.hypot(px - x, py - y) < 18; }) || null);
     const showGhostTip = (g) => {
-      tip.replaceChildren(el('span', 'rb-sky-name', g.n.replace(/_/g, ' ')));
+      tip.replaceChildren(el('span', 'rb-sky-label', g.n.replace(/_/g, ' ')));
       const no = el('button', 'rb-sky-mini');
       no.type = 'button';
       setTip(no, 'Never suggest this tag');
@@ -462,8 +474,9 @@
       draw(false);
       return bar;
     }
+    const ghostK = (t) => (sug && SKY.sug ? clamp01((t - SKY.sug.at) / 600) * (focus ? 1 - clamp01(focus.k) : 1) : 0);
     const drawGhosts = (t) => {
-      const k = clamp01((t - SKY.sug.at) / 600) * (focus ? 1 - clamp01(focus.k) : 1);
+      const k = ghostK(t);
       if (k <= 0) return;
       const lit = pointed === sug.tags || !!hoveredGhost;
       ctx.save();
@@ -484,6 +497,7 @@
       });
       ctx.restore();
     };
+    const paintMap = antique ? mapPainter(ctx, { stars, edges, clusters, ghosts, ghostLinks }) : null;
     // The list beside the Sky talks to it through these two.
     const fly = (members) => {
       closeFocus();
@@ -821,7 +835,7 @@
       e.preventDefault();
       if (focus) return;
       const [mx, my] = localXY(e);
-      const next = clampTo(goal.s * (e.deltaY < 0 ? 1.18 : 1 / 1.18), SKY_MIN_ZOOM, 4);
+      const next = clampTo(goal.s * (e.deltaY < 0 ? 1.18 : 1 / 1.18), minZoom, 4);
       const k = next / goal.s;
       goal.ox = mx - (mx - goal.ox) * k;
       goal.oy = my - (my - goal.oy) * k;
@@ -902,13 +916,13 @@
       fit(view);
       SKY.cam = { s: goal.s, ox: goal.ox, oy: goal.oy };
 
-      ctx.drawImage(bg, 0, 0, w, h);
-      if (!calm) {
+      if (!antique) ctx.drawImage(bg, 0, 0, w, h);
+      if (!calm && !antique) {
         skyGlow(ctx, w * 0.7 + Math.sin(t / 9000) * w * 0.05, h * 0.3 + Math.cos(t / 11000) * h * 0.05, Math.max(w, h) * 0.3, accRgb, 0.05);
         skyGlow(ctx, w * 0.25 + Math.cos(t / 12000) * w * 0.05, h * 0.65 + Math.sin(t / 8000) * h * 0.05, Math.max(w, h) * 0.28, [90, 130, 255], 0.05);
       }
 
-      dustLayers.forEach(({ k, pts }) => {
+      if (!antique) dustLayers.forEach(({ k, pts }) => {
         const sk = 1 + (view.s - 1) * k;
         const offX = (view.ox - (w - w * view.s) / 2) * k;
         const offY = (view.oy - (h - h * view.s) / 2) * k;
@@ -946,11 +960,11 @@
         const lit = cl === hoveredCl || (!!pointed && pointed.includes(cl.members[0].n)) || (!!hovered && cl.members.includes(hovered)) || (!!starDrag && cl.members.includes(starDrag.s)) || (!!clDrag && clDrag.cl === cl);
         cl.lk += ((lit ? 1 : 0) - cl.lk) * Math.min(1, dt * 0.012);
         const born = clamp01((t - arrive) / 1200);
-        skyGlow(ctx, cx, cy, rad + 80, accRgb, (0.1 + 0.08 * cl.hk) * born * (calm ? 1 : 0.8 + 0.2 * Math.sin(t / 2400 + gi)));
+        if (!antique) skyGlow(ctx, cx, cy, rad + 80, accRgb, (0.1 + 0.08 * cl.hk) * born * (calm ? 1 : 0.8 + 0.2 * Math.sin(t / 2400 + gi)));
       });
 
       // Shooting stars: a short run of two now and then, each with a tapered tail and a bright head.
-      if (!calm && settings.fxShoot && settings.devShootRate > 0 && t > nextShoot) {
+      if (!calm && !antique && settings.fxShoot && settings.devShootRate > 0 && t > nextShoot) {
         const count = Math.random() < 0.2 ? 2 : 1;
         for (let i = 0; i < count; i++) {
           const ang = Math.PI * (0.78 + Math.random() * 0.1);
@@ -995,6 +1009,13 @@
       if (sat) {
         const a = (t - sat.t0) / sat.dur;
         if (a >= 1) sat = null;
+        else if (antique) {
+          // It belongs to the paper: it moves with the map, not with the pane.
+          sat.mx = sat.x0 + sat.vx * (t - sat.t0);
+          sat.my = sat.y0 + sat.vy * (t - sat.t0);
+          sat.sx = sat.mx * view.s + view.ox;
+          sat.sy = sat.my * view.s + view.oy;
+        }
         else {
           const nk = nightK();
           sat.sx = sat.x0 + sat.vx * (t - sat.t0);
@@ -1023,7 +1044,7 @@
       }
 
       // Links: drawn from one end, brighter around the hovered star, with a small spark travelling along each.
-      edges.forEach((e) => {
+      if (!antique) edges.forEach((e) => {
         const k = easeOutCubic(clamp01((t - (SKY.edgeGrew.get(e.key) || 0)) / 900));
         const lk = e.cl ? e.cl.lk : 0;
         if (k <= 0 || lk < 0.01) return;
@@ -1048,13 +1069,17 @@
         }
       });
 
-      if (sug) drawGhosts(t);
+      if (sug && !antique) drawGhosts(t);
+      if (antique) {
+        paintMap({ t, dt, w, h, view, dark: nightK(), calm, mouse, hovered, hoveredGhost, pointed, dropTarget, dragged: starDrag && starDrag.moved ? starDrag.s : null, sat, ghostK: ghostK(t), hidden: focus && fk > 0.01 ? focus.s : null });
+      }
       if (fk > 0.01) {
-        ctx.fillStyle = 'rgba(4,5,15,' + (0.72 * fk).toFixed(3) + ')';
+        ctx.fillStyle = (antique ? 'rgba(34,19,8,' : 'rgba(4,5,15,') + ((antique ? 0.82 : 0.72) * fk).toFixed(3) + ')';
         ctx.fillRect(0, 0, w, h);
       }
       const zr = clampTo(Math.sqrt(view.s), 0.8, 1.7);
       stars.forEach((s) => {
+        if (antique && !(focus && focus.s === s && fk > 0.01)) return;
         const age = t - (SKY.grew.get(s.n) || 0);
         if (age < 0) return;
         let [px, py0] = pos(s);
@@ -1157,7 +1182,7 @@
           const tilt = (i * Math.PI) / orbit.n + 0.35;
           const A = 30 * e1;
           const B = 12 * e1;
-          ctx.strokeStyle = 'rgba(255,255,255,' + (0.1 * e1).toFixed(3) + ')';
+          ctx.strokeStyle = 'rgba(' + lite + ',' + ((antique ? 0.35 : 0.1) * e1).toFixed(3) + ')';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.ellipse(ox, oy, A, B, tilt, 0, TAU);
@@ -1168,8 +1193,8 @@
           const x = ox + lx * Math.cos(tilt) - ly * Math.sin(tilt);
           const y = oy + lx * Math.sin(tilt) + ly * Math.cos(tilt);
           const tw = calm ? 1 : 0.55 + 0.45 * Math.abs(Math.sin(t / 300 + i * 2));
-          skyGlow(ctx, x, y, 7, [255, 255, 255], 0.55 * tw * e1);
-          ctx.fillStyle = 'rgba(255,255,255,' + (0.95 * tw * e1).toFixed(3) + ')';
+          if (!antique) skyGlow(ctx, x, y, 7, [255, 255, 255], 0.55 * tw * e1);
+          ctx.fillStyle = 'rgba(' + lite + ',' + (0.95 * tw * e1).toFixed(3) + ')';
           ctx.beginPath();
           ctx.arc(x, y, 1.7, 0, TAU);
           ctx.fill();
@@ -1236,7 +1261,7 @@
         });
       }
 
-      const labelA = clamp01((view.s - 1.15) / 0.35);
+      const labelA = antique ? 0 : clamp01((view.s - 1.15) / 0.35); // the map writes its own names
       if (labelA > 0.01) {
         ctx.save();
         ctx.font = '600 11px ' + fontFam;
@@ -1268,7 +1293,7 @@
         ctx.globalAlpha = miniK;
         ctx.beginPath();
         ctx.arc(mcx, mcy, r, 0, TAU);
-        ctx.fillStyle = 'rgba(6,8,22,0.72)';
+        ctx.fillStyle = antique ? 'rgba(52,32,16,.88)' : 'rgba(6,8,22,0.72)';
         ctx.fill();
         ctx.clip();
         ctx.strokeStyle = 'rgba(255,255,255,0.12)';

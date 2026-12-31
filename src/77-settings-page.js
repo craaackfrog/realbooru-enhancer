@@ -67,6 +67,7 @@
       box.append(pvPaint(el('i', 'rb-pv-small'), 4), mini);
       return box;
     },
+    skyStyle: () => skyChart(skyModel()),
     sky() {
       const box = pvStage();
       mapN(Math.round(70 * settings.devDust), (i) => {
@@ -198,6 +199,7 @@
         ...desktop(setSwitch('drawerEnabled', 'upload', 'Upload drawer', 'Tag sets and autofill', 'Tag sets, a media list and autofill for uploads. Off, upload pages keep their own style.', { words: 'autofill' })),
       ]],
       ['Sky', [
+        setSegment('skyStyle', 'compass', 'Sky style', '', 'Night follows your local time. Antique map draws your constellations in ink on old paper, by candlelight after dark.', [['night', 'Night'], ['antique', 'Antique map']], { preview: 'skyStyle', words: sky.words + ' old vintage parchment theme' }),
         setSwitch('skySuggest', 'constellation', 'Suggestions', 'New constellations', 'Tags that keep sharing your favorites show up as a dashed constellation, one at a time. Worked out on this device.', sky),
         setSlider('devDust', 'constellation', 'Dust', 'Background specks', 'How many specks the Sky draws. Lower is lighter on slow machines.', [0.25, 2, 0.25, '×'], sky),
         setSlider('devOrbitDots', 'constellation', 'Hover dots', 'Around a star', 'The dots that circle a star under the pointer.', [1, 8, 1, ''], sky),

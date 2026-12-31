@@ -10,7 +10,7 @@
     '(?:[a-z-]+_)*(?:breasts?|boobs?|tits?|ass|butt|buttocks|hair|eyes|skin|skinned(?:_(?:fe)?male)?|nipples?|areolae?|pussy|penis|testicles|balls|anus|labia|clitoris|thighs?|hips|legs?|feet|foot|toes|hands?|fingers?|nails|lips|face|ears?|nose|mouth|teeth|tongue|neck|shoulders?|arms?|armpits?|back|belly|stomach|navel|midriff|waist|body|figure|cleavage|knees|collarbone|eyebrows|eyelashes)',
     // "tan-skinned_woman", "plump_female": a look plus the word for a person. Acts and roles stay.
     '(?:[a-z_-]*(?:skinned|haired|dressed|clothed|breasted|bodied)|chubby|plump|curvy|white|black|asian|light|dark|pale|tan|caucasian|latina?|tattooed|nude|naked|clothed|busty|petite|slim|thick|pregnant|partially_clothed|japanese|korean|chinese)_(?:.*_)?(?:fe)?(?:male|man|woman|girl|boy)s?', '.*_only', '\\d*trans', 'trap', 'faceless.*', 'fem', 'femme', 'women?_.*',
-    'vagina', 'vulva', 'labia.*', 'clitor.*', 'asshole', 'butthole', 'tummy', 'plump', 'hangers', 'underboob', 'sideboob', 'cellulite', 'acne', 'glands_of.*', 'belly_rolls', 'moles?', 'freckles', 'veins?', 'fingernails', 'toenails', 'eyelashes', 'intraracial', 'clothes', 'clothing', 'clothed', 'partially_.*', 'fully_.*', '(?:av|jav|porn)_.*', 'close_up', 'above', 'below', 'top', 'bottom', 'backside', 'foot_up', 'front', 'behind', 'side', 'laying.*', 'presenting.*', 'posing', 'pose', '.*_forward', 'accessories', 'jewelry', 'leg_up', 'legs_.*', 'arms_.*', 'moan.*', 'eye_contact', 'happy', 'laugh.*', 'talking',
+    'vagina', 'vulva', 'pussy_slit', 'smug', 'labia.*', 'clitor.*', 'asshole', 'butthole', 'tummy', 'plump', 'hangers', 'underboob', 'sideboob', 'cellulite', 'acne', 'glands_of.*', 'belly_rolls', 'moles?', 'freckles', 'veins?', 'fingernails', 'toenails', 'eyelashes', 'intraracial', 'clothes', 'clothing', 'clothed', 'partially_.*', 'fully_.*', '(?:av|jav|porn)_.*', 'close_up', 'above', 'below', 'top', 'bottom', 'backside', 'foot_up', 'front', 'behind', 'side', 'laying.*', 'presenting.*', 'posing', 'pose', '.*_forward', 'accessories', 'jewelry', 'leg_up', 'legs_.*', 'arms_.*', 'moan.*', 'eye_contact', 'happy', 'laugh.*', 'talking',
     'blondes?', 'brunettes?', 'redheads?', 'gingers?', 'bust[ye].*', 'curvy.*', 'curvaceous', 'voluptuous', 'thick.*', 'chubby', 'slim.*', 'skinny', 'petite', 'feminine', 'hourglass.*', 'shaved', 'vaginal.*', 'penetration', 'erect.*', 'erection', 'genitals', 'mammal',
     'looking_.*', 'facing_.*', '.*_view', '.*_focus', 'view_.*', '.*_shot', 'close-?up', 'standing', 'sitting', 'lying.*', 'on_.*', 'from_.*', 'pov', 'smil(?:e|ing)', 'open_.*', 'closed_.*', 'indoors?', 'outdoors?', 'inside', 'outside', 'bed(?:room)?', 'room', 'wall', 'floor', 'white', 'black', 'vertical(?:_video)?', 'portrait',
     '.*video.*', '.*audio.*', 'webm', 'mp4', 'gif', 'animated.*', 'sound.*', 'loop.*', '.*res(?:olution)?', 'hd', '\\d+k?', '\\d+p', 'photo.*', 'image', 'tagme', 'source.*', 'text', 'english.*', 'watermark.*', 'logo', 'signature', 'username', 'url', 'twitter', 'x\\.com', 'onlyfans.*', 'instagram', 'tiktok', 'reddit', 'patreon', 'pornhub', 'manyvids', 'amateur', 'professional', 'model', 'female_model', 'censored', '.*_filter',
@@ -181,7 +181,6 @@
   }
 
   /* ---------- the Sky page of the palette ---------- */
-  const skyTint = (cl) => 'hsl(' + (hashStr(cl.members[0].n) % 360) + ',62%,62%)';
   function openSkyView() {
     openSettingsView('sky');
     PAL.index = 0;
@@ -193,7 +192,7 @@
     const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
     if (model.clusters.length || sug) rows.push({ kind: 'hdr', title: 'Constellations' });
     [...model.clusters].sort((a, b) => b.members.length - a.members.length || a.label.localeCompare(b.label)).forEach((cl) => rows.push({
-      kind: 'const', id: 'const-' + cl.members[0].n, title: cl.label, sub: plural(cl.members.length, 'star'), ico: 'constellation', tint: skyTint(cl), members: cl.members.map((st) => st.n),
+      kind: 'const', id: 'const-' + cl.members[0].n, title: cl.label, sub: plural(cl.members.length, 'star'), ico: 'constellation', tint: cl.tint, members: cl.members.map((st) => st.n),
     }));
     if (sug) rows.push({ kind: 'const', id: 'const-new', title: SKY.sug.name || (SKY.sug.name = suggestionName(model)), sub: 'Suggested', ico: 'constellation', dashed: true, members: sug.tags });
     const lone = model.stars.filter((st) => !model.clusters.some((cl) => cl.members.includes(st))).sort((a, b) => b.fav - a.fav);
@@ -221,7 +220,7 @@
     const { stars, clusters, edges } = skyModel(), top = [...stars].sort((a, b) => b.fav - a.fav)[0];
     d.appendChild(el('div', 'ds-detail-title', 'Favorite Constellation'));
     d.appendChild(el('p', null, stars.length ? clusters.length + (clusters.length === 1 ? ' constellation' : ' constellations') + ' from ' + stars.length + (stars.length === 1 ? ' star' : ' stars') + '.' : 'Star a tag and it shows up here.'));
-    d.appendChild(skyChart(stars, edges));
+    d.appendChild(skyChart({ stars, clusters, edges }));
     const facts = el('div', 'rb-sky-facts');
     const fact = (label, value) => facts.append(el('span', null, label), el('b', null, value));
     const big = [...clusters].sort((a, b) => b.members.length - a.members.length)[0];
@@ -237,24 +236,28 @@
     d.appendChild(bar);
   }
   // A still, small copy of the Sky, scaled to hold every star.
-  function skyChart(stars, edges) {
+  function skyChart({ stars, clusters, edges }) {
     const box = el('div', 'ds-preview stage rb-sky-chart'), cv = box.appendChild(el('canvas')), W = 640, H = 360, c = cv.getContext('2d');
     cv.width = W;
     cv.height = H;
+    const antique = antiqueSky();
     const pal = skyPalette(new Date()), g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, rgbStr(pal.top));
     g.addColorStop(1, rgbStr(pal.bot));
     c.fillStyle = g;
-    c.fillRect(0, 0, W, H);
+    if (antique) c.drawImage(vellum(), 300, 120, 960, 540, 0, 0, W, H);
+    else c.fillRect(0, 0, W, H);
     if (!stars.length) return box;
     const xs = stars.map((s) => s.nx), ys = stars.map((s) => s.ny), x0 = Math.min(...xs), y0 = Math.min(...ys);
     const kx = Math.max(0.3, Math.max(...xs) - x0), ky = Math.max(0.3, Math.max(...ys) - y0);
     const at = (s) => [50 + ((s.nx - x0) / kx) * (W - 100), 45 + ((s.ny - y0) / ky) * (H - 90)];
-    c.strokeStyle = 'rgba(200,214,255,.5)';
+    if (antique) clusters.forEach((cl) => mapWash(c, mapRegion(cl.members.map(at), hashStr(cl.members[0].n), 20).path, cl.tint, 1));
+    c.strokeStyle = antique ? MAP_PEN : 'rgba(200,214,255,.5)';
     c.lineWidth = 2;
     edges.forEach((e) => { c.beginPath(); c.moveTo(...at(e.a)); c.lineTo(...at(e.b)); c.stroke(); });
     stars.forEach((s) => {
       const [x, y] = at(s), R = 3 + 3 * s.bright;
+      if (antique) { mapStar(c, x, y, R * 2, MAP_PEN, 1); return; }
       skyGlow(c, x, y, R * 5, hexToRgb(s.tint), 0.5);
       c.fillStyle = '#fff';
       c.beginPath();

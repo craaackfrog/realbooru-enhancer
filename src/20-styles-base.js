@@ -459,15 +459,17 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-chart canvas { display: block; width: 100%; height: 100%; object-fit: cover; }
 .rb-sky-facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 16px 0; font-size: 13px; color: var(--ds-text-3); }
 .rb-sky-facts b { color: var(--ds-text-1); font-weight: 600; }
-.rb-sky-mini { width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-text-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.rb-sky-label { padding: 0 2px 0 12px; font: 600 12px/28px var(--rb-font); color: #fff; white-space: nowrap; }
+.rb-sky-name + .rb-sky-mini { margin-left: -8px; }
+.rb-sky-mini { flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ds-text-3); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .rb-sky-mini:hover, .rb-sky-mini:focus-visible { color: #fff; background: var(--ds-veil-3); outline: none; }
 .rb-sky-ask {
   position: absolute; left: 50%; bottom: 18px; z-index: 2; transform: translateX(-50%); width: max-content; max-width: calc(100% - 36px); box-sizing: border-box;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 10px 10px 10px 18px; border-radius: 20px;
+  display: flex; align-items: center; gap: 10px 18px; padding: 10px 10px 10px 18px; border-radius: 20px;
   background: var(--ds-glass-menu); border: 1px solid var(--ds-line-glass-strong); box-shadow: 0 12px 34px rgba(0,0,0,.45); transition: opacity .25s;
 }
 .rb-sky-wrap.focused .rb-sky-ask { opacity: 0; visibility: hidden; }
-.rb-sky-ask-text { flex: 1 1 200px; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
+.rb-sky-ask-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; font-size: 13px; line-height: 1.4; color: var(--ds-text-3); }
 .rb-sky-ask-text b { font-size: 15px; font-weight: 650; color: #fff; }
 .rb-sky-ask-tags { color: var(--ds-text-1); }
 .rb-sky-ask-text i { font-style: normal; }
@@ -481,7 +483,9 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-pill.on { background: var(--ds-accent-sel); border-color: var(--ds-accent-line); }
 .rb-sky-pill.on:hover { background: color-mix(in srgb, var(--ds-accent) 40%, transparent); }
 .rb-sky-pill.ico { width: 34px; padding: 0; }
-html.rb-mobile .rb-sky-ask { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; }
+html.rb-mobile .rb-sky-ask { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; flex-wrap: wrap; }
+html.rb-mobile .rb-sky-ask-text { flex-basis: 100%; }
+.rb-sky-wrap.antique .rb-sky-focus { background: linear-gradient(to top, rgba(24,13,5,.94) 42%, transparent); }
 html.rb-mobile .rb-sky-ask-btns { width: 100%; }
 html.rb-mobile .rb-sky-pill { height: 44px; flex: 1; padding: 0 8px; }
 html.rb-mobile .rb-sky-pill.ico { flex: none; width: 44px; }

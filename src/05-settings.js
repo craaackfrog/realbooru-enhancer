@@ -48,6 +48,7 @@
     devMiniSize: 100, // percent of the default mini preview size
     devSkyEvents: 'rare', // off | rare | often
     skySuggest: true,
+    skyStyle: 'night', // night | antique
     shakePopSound: true,
     // H and S keys.
     hideHeader: false,

@@ -56,6 +56,12 @@ const STORE = {
     ok(await p.locator('.ds-row', { hasText: '2 stars' }).count() === 1 && (await rows.allTextContents()).includes('violet'), 'page: the list has the constellation and the single star');
     const tags = await bar.locator('.rb-sky-ask-tags').textContent();
     ok(/lantern|leash/.test(tags) && !/long hair|filler/.test(tags), 'suggestion: a planted group, no generic tags: ' + tags);
+    const cv = await p.locator('canvas.rb-sky').boundingBox();
+    let hit = false; // sweep the pointer until a dashed star answers
+    for (let y = 0.15; y < 0.7 && !hit; y += 0.04) for (let x = 0.3; x < 0.7 && !hit; x += 0.03) { await p.mouse.move(cv.x + cv.width * x, cv.y + cv.height * y); hit = await p.locator('.rb-sky-tip.on .rb-sky-label').count() > 0; }
+    await p.waitForTimeout(300); await p.shot('ghost-tip');
+    const mid = async (s) => { const b = await p.locator('.rb-sky-tip ' + s).boundingBox(); return b.y + b.height / 2; };
+    ok(hit && Math.abs(await mid('.rb-sky-label') - await mid('.rb-sky-mini')) < 1, 'suggestion: a dashed star shows its tag, level with the button');
     await p.evaluate(() => { window.__cv = document.querySelector('canvas.rb-sky'); });
     await key('ArrowDown'); await key('Enter'); await p.waitForTimeout(300);
     ok(await p.evaluate(() => window.__cv.isConnected), 'page: moving through the list keeps the Sky running');
@@ -79,7 +85,25 @@ const STORE = {
     ok(await p.locator('canvas.rb-sky').count() === 1 && !(await p.locator('.rb-sky-ask').count()), 'setting: with suggestions off there is no bar');
   };
 
-  await Promise.all([sky(), off()]);
+  // The antique map: other drawing, same gestures.
+  const map = async () => {
+    const p = await open({ skyStyle: 'antique' }); await p.palette('Favorite Constellation'); await p.waitForTimeout(1800); await p.shot('map');
+    const b = await p.locator('canvas.rb-sky').boundingBox();
+    const px = await p.evaluate(() => { const c = document.querySelector('canvas.rb-sky'), d = c.getContext('2d').getImageData(c.width / 2, c.height * 0.62, 1, 1).data; return [...d]; });
+    ok(px[0] > px[2] + 20, 'map: the ground is warm paper, not night blue: ' + px.slice(0, 3));
+    await p.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.8, { steps: 4 }); await p.waitForTimeout(400);
+    ok(await p.locator('.rb-sky-tip.on .rb-sky-name').textContent() === 'violet', 'map: a star answers the pointer');
+    await p.locator('.rb-sky-tip .rb-sky-name').click(); await p.waitForTimeout(700); await p.shot('map-focus');
+    ok(await p.locator('.rb-sky-focus.on').count() === 1, 'map: a star opens');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    await p.mouse.move(b.x + b.width * 0.55, b.y + b.height * 0.5); for (let i = 0; i < 8; i++) await p.mouse.wheel(0, 120); await p.waitForTimeout(1200); await p.shot('map-far');
+    ok(!p.errs.length && !(await p.locator('.rb-sky-hint').count()), 'map: no errors ' + (p.errs[0] || ''));
+    await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.keyboard.press('Shift+Space'); await p.keyboard.type('>sky style'); await p.waitForTimeout(500); await p.shot('map-setting');
+    await p.locator('.ds-seg button', { hasText: 'Night' }).click(); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => window.__S.skyStyle) === 'night', 'map: the setting switches back to Night');
+  };
+
+  await Promise.all([sky(), off(), map()]);
   await browser.close();
   console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();

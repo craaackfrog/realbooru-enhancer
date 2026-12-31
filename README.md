@@ -61,6 +61,8 @@ The star on a tag adds it to your Sky, a map in the palette. Drop one star on an
 
 Once you have a few favorites, the Sky also suggests constellations: tags that keep turning up together, drawn dashed, with a made-up name. Accept, rename or dismiss them. It is all worked out in your browser.
 
+Prefer paper? Settings > Sky > Sky style turns it into an antique map, lit by a candle after dark.
+
 <img src="docs/media/sky.webp" alt="Clip: dragging one star onto another in the Sky to link them" width="100%">
 
 ### Favorites
