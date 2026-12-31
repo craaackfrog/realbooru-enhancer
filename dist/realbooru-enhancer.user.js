@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.65.0
+// @version      1.65.1
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.65.0';
+  const VERSION = '1.65.1';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -1768,6 +1768,13 @@ html.rb-reduce-motion #rb-pal-backdrop *, html.rb-reduce-motion #rb-pal {
 .rb-sky-pill.on:hover { background: color-mix(in srgb, var(--ds-accent) 40%, transparent); }
 .rb-sky-pill.ico { width: 34px; padding: 0; }
 html.rb-mobile .rb-sky-ask { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; transform: none; flex-wrap: wrap; }
+.rb-sky-ask-x {
+  position: absolute; top: -10px; right: -10px; width: 28px; height: 28px; padding: 0; border-radius: 50%; border: 1px solid var(--ds-line-glass-strong);
+  background: var(--ds-bg-dialog); color: var(--ds-text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: color .15s, background .15s;
+}
+.rb-sky-ask-x::after { content: ''; position: absolute; inset: -8px; } /* a bigger target than it looks */
+.rb-sky-ask-x:hover, .rb-sky-ask-x:focus-visible { color: #fff; background: color-mix(in srgb, var(--ds-accent) 30%, var(--ds-bg-dialog)); outline: none; }
+html.rb-mobile .rb-sky-ask-x { right: -4px; top: -14px; }
 html.rb-mobile .rb-sky-ask-text { flex-basis: 100%; }
 .rb-sky-wrap.antique .rb-sky-focus { background: linear-gradient(to top, rgba(24,13,5,.94) 42%, transparent); }
 html.rb-mobile .rb-sky-ask-btns { width: 100%; }
@@ -4143,7 +4150,15 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
         btns.replaceChildren(pill('Accept', ' on', accept), pill(editing ? 'Cancel' : 'Rename', '', () => draw(!editing)), other,
           pill('Dismiss', '', () => { sugSkip('groups', [...sug.tags].sort().join('|')); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); }));
       };
-      bar.append(text, btns);
+      const off = el('button', 'rb-sky-ask-x');
+      off.type = 'button';
+      setTip(off, 'Stop suggestions');
+      off.setAttribute('aria-label', 'Stop suggestions');
+      off.appendChild(iconNode('x', 14));
+      // Same as the switch in Settings. The Sky is drawn again in place, so the camera stays.
+      const show = (on) => { store('skySuggest', on); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); };
+      off.addEventListener('click', () => { show(false); showToast('No more suggestions. Settings > Sky brings them back.', 'neutral', { undo: () => show(true) }); });
+      bar.append(text, btns, off);
       if (!SKY.sug.name) SKY.sug.name = suggestionName(model);
       draw(false);
       return bar;

@@ -469,7 +469,15 @@
         btns.replaceChildren(pill('Accept', ' on', accept), pill(editing ? 'Cancel' : 'Rename', '', () => draw(!editing)), other,
           pill('Dismiss', '', () => { sugSkip('groups', [...sug.tags].sort().join('|')); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); }));
       };
-      bar.append(text, btns);
+      const off = el('button', 'rb-sky-ask-x');
+      off.type = 'button';
+      setTip(off, 'Stop suggestions');
+      off.setAttribute('aria-label', 'Stop suggestions');
+      off.appendChild(iconNode('x', 14));
+      // Same as the switch in Settings. The Sky is drawn again in place, so the camera stays.
+      const show = (on) => { store('skySuggest', on); document.dispatchEvent(new CustomEvent('rb-stars')); focusPalInput(); };
+      off.addEventListener('click', () => { show(false); showToast('No more suggestions. Settings > Sky brings them back.', 'neutral', { undo: () => show(true) }); });
+      bar.append(text, btns, off);
       if (!SKY.sug.name) SKY.sug.name = suggestionName(model);
       draw(false);
       return bar;

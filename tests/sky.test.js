@@ -81,6 +81,11 @@ const STORE = {
     ok(!p.errs.length, 'no errors ' + (p.errs[0] || ''));
   };
   const off = async () => {
+    const q = await open(); await q.palette('Favorite Constellation'); await q.waitForTimeout(900); await q.shot('ask-x');
+    await q.locator('.rb-sky-ask-x').click(); await q.waitForTimeout(400);
+    ok(!(await q.locator('.rb-sky-ask').count()) && await q.evaluate(() => window.__S.skySuggest) === false, 'X: suggestions stop and the setting is off');
+    await q.locator('.rb-toast-undo').click(); await q.waitForTimeout(400);
+    ok(await q.locator('.rb-sky-ask').count() === 1 && await q.locator('canvas.rb-sky').count() === 1 && !q.errs.length, 'X: Undo brings them back');
     const p = await open({ skySuggest: false }); await p.palette('Favorite Constellation');
     ok(await p.locator('canvas.rb-sky').count() === 1 && !(await p.locator('.rb-sky-ask').count()), 'setting: with suggestions off there is no bar');
   };
