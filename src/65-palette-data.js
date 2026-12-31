@@ -152,7 +152,7 @@
     const head = (m && m[1]) || '';
     const neg = (m && m[2]) || '';
     PAL.input.value = head + neg + value + ' ';
-    PAL.input.focus();
+    focusPalInput();
     renderPalette(false);
     scheduleRemote();
   }

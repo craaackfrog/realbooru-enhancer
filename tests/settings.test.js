@@ -96,7 +96,17 @@ const HTML = '<!doctype html><html><head><title>Realbooru</title></head><body><d
 
   const m = await open({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14) Mobile' });
   await m.locator('.rb-hdr button[aria-label*="alette"], [aria-label*="ommand palette"]').first().tap(); await m.waitForTimeout(500);
-  await m.row('Settings').tap(); await m.shot('settings-phone');
+  // The keyboard follows the focus, so the field must not have it until it is tapped.
+  const typing = () => m.evaluate(() => document.activeElement.id === 'rb-pal-input'), field = m.locator('#rb-pal-input'), pick = (x) => m.locator(`.rb-pal-prefixes [data-prefix="${x}"]`);
+  const reopen = async () => { await m.locator('.rb-pal-x').tap(); await m.waitForTimeout(300); await m.locator('.rb-hdr button[aria-label*="alette"], [aria-label*="ommand palette"]').first().tap(); await m.waitForTimeout(500); };
+  ok(!await typing(), 'phone: opening the palette keeps the keyboard closed');
+  await field.tap(); ok(await typing(), 'phone: a tap on the field opens it');
+  await pick('/').tap(); await m.waitForTimeout(100); ok(!await typing(), 'phone: picking a mode closes it');
+  const leave = async () => { await field.tap(); await m.keyboard.press('Backspace'); };
+  await reopen(); await leave(); await pick('>').tap(); await m.waitForTimeout(400); ok(!await typing(), 'phone: still closed in a mode, after it was used once');
+  await reopen(); await leave(); await reopen();
+  await m.row('Settings').tap(); await m.shot('settings-phone'); ok(!await typing(), 'phone: closed in Settings');
+  const sw = m.row('Site theme').or(m.row('Favorite badges')).first().locator('.ds-switch'); await sw.scrollIntoViewIfNeeded(); await sw.tap(); await m.waitForTimeout(200); ok(!await typing(), 'phone: closed after a switch is flipped');
   ok(await m.$$eval('.ds-row-end > *', (l) => l.every((n) => n.getBoundingClientRect().right <= 360)), 'the controls fit on a phone');
   const cut = await m.$$eval('.ds-row-title', (l) => l.filter((n) => n.scrollWidth > n.clientWidth).map((n) => n.textContent)); ok(!cut.length, 'no title is cut off on a phone: ' + cut);
   const t = m.row('Toast duration'); await t.scrollIntoViewIfNeeded(); await t.locator('button', { hasText: '8 s' }).tap(); ok(await m.val('devToastMs') === 8000, 'a tap picks an option'); await m.shot('settings-phone-2');

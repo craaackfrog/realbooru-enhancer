@@ -38,15 +38,6 @@
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
-      // No keyboard until the field itself is tapped: inputmode "none" keeps every automatic focus() quiet.
-      PAL.input.setAttribute('inputmode', 'none');
-      PAL.input.addEventListener('pointerdown', (e) => {
-        if (PAL.input.getAttribute('inputmode') !== 'none') return;
-        e.preventDefault();
-        PAL.input.setAttribute('inputmode', 'text');
-        PAL.input.blur();
-        PAL.input.focus();
-      });
       const head = backdrop.querySelector('.ds-panel-head');
       const back = el('button', 'rb-pal-back');
       back.type = 'button';
@@ -99,7 +90,7 @@
     [PAL.list, PAL.detail].forEach((n) => n.addEventListener('mousedown', (e) => {
       if (e.target.closest('input, textarea, select, label')) return; // a slider gives the focus back when it is let go
       if (n === PAL.list || !e.target.closest('button')) e.preventDefault();
-      PAL.input.focus();
+      focusPalInput();
     }));
 
     // In place, not renderPalette(): a new row would end the drag.
@@ -111,14 +102,14 @@
       DS.setRange(e.target, settings[r.range.key]);
       renderDetail(r);
     });
-    PAL.list.addEventListener('change', () => PAL.input.focus());
+    PAL.list.addEventListener('change', () => focusPalInput());
 
     // Esc inside a form field in the detail pane goes back to the search box.
     PAL.detail.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !e.target.matches('.rb-cf-in')) return;
       e.preventDefault();
       e.stopPropagation();
-      PAL.input.focus();
+      focusPalInput();
     });
 
     PAL.input.addEventListener('input', () => {
@@ -199,7 +190,7 @@
       b.addEventListener('click', () => {
         openMode(b.dataset.prefix);
         PAL.input.value = '';
-        PAL.input.focus();
+        focusPalInput();
         renderPalette(false);
       });
     });
@@ -571,7 +562,7 @@
     PAL.index = 0;
     renderPalette(false);
     scheduleRemote();
-    PAL.input.focus();
+    focusPalInput();
   }
 
   // Enter loads the search here. navigate = true (Ctrl+Enter) opens it on the site, same tab.
@@ -675,11 +666,15 @@
     focusPalette();
   }
 
+  // On phones only a tap on the field focuses it: any focus from code can open the keyboard.
+  function focusPalInput() { if (PAL.input && !MOBILE) PAL.input.focus(); }
+
   // Focus is set now and again after the overlay has painted, so the first key lands in the input.
   function focusPalette() {
+    if (MOBILE) return;
     const place = () => {
       if (!PAL.open || !PAL.input) return;
-      PAL.input.focus();
+      focusPalInput();
       const n = PAL.input.value.length;
       try { PAL.input.setSelectionRange(n, n); } catch (e) { /* not focusable yet */ }
     };
@@ -693,7 +688,7 @@
     if (!PAL.open) return;
     PAL.open = false;
     PAL.armed = null;
-    if (MOBILE) { palUndrill(); if (PAL.input) PAL.input.setAttribute('inputmode', 'none'); }
+    if (MOBILE) palUndrill();
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');
     if (PAL.input) PAL.input.blur();

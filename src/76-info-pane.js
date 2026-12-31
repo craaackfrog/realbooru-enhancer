@@ -47,7 +47,7 @@
     [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData]].forEach(([label, fn]) => {
       const b = el('button', 'rb-btn rb-btn-ghost', label);
       b.type = 'button';
-      b.addEventListener('click', () => { fn(); setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0); });
+      b.addEventListener('click', () => { fn(); setTimeout(focusPalInput, 0); });
       row.appendChild(b);
     });
     const refreshInfo = () => { d.replaceChildren(); renderDataPane(d); };

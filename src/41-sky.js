@@ -434,8 +434,8 @@
     setTip(backBtn, 'Back');
     backBtn.appendChild(iconNode('back', 18));
     wrap.append(focusUi, backBtn);
-    focusUi.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
-    backBtn.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
+    focusUi.addEventListener('click', () => setTimeout(focusPalInput, 0));
+    backBtn.addEventListener('click', () => setTimeout(focusPalInput, 0));
     const closeFocus = () => {
       if (!cv.isConnected || !focus || !focus.goal) return false;
       focus.goal = 0;
@@ -477,7 +477,7 @@
       btns.append(mk('starOff', 'Unstar', () => toggleStarTag(st.n)));
       focusUi.append(text, btns);
       requestAnimationFrame(() => { focusUi.classList.add('on'); backBtn.classList.add('on'); });
-      setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0);
+      setTimeout(focusPalInput, 0);
     };
 
     const localXY = (e) => {

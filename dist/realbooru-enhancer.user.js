@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Realbooru Enhancer
 // @namespace    http://tampermonkey.net/
-// @version      1.61.3
+// @version      1.61.4
 // @description  A personal feed on the home page, full-size viewer, keyboard navigation, favorites, shake-to-preview, infinite scroll, an upload drawer (Shift+D), a command palette (Shift+Space) and a touch-friendly mobile mode for Realbooru
 // @author       crackfrog
 // @updateURL    https://raw.githubusercontent.com/craaackfrog/realbooru-enhancer/main/dist/realbooru-enhancer.user.js
@@ -26,7 +26,7 @@
   if (window.__rbEnhancerLoaded) return;
   window.__rbEnhancerLoaded = true;
 
-  const VERSION = '1.61.3';
+  const VERSION = '1.61.4';
 
   // Mobile mode (1.51.0): touch layout, swipe viewer, tap-to-open thumbs. No palette, drawer or floating buttons.
   // Auto-detects phones and tablets. Force it with ?rbmobile=1 (on) or ?rbmobile=0 (off) once; the choice is remembered.
@@ -4053,8 +4053,8 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     setTip(backBtn, 'Back');
     backBtn.appendChild(iconNode('back', 18));
     wrap.append(focusUi, backBtn);
-    focusUi.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
-    backBtn.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
+    focusUi.addEventListener('click', () => setTimeout(focusPalInput, 0));
+    backBtn.addEventListener('click', () => setTimeout(focusPalInput, 0));
     const closeFocus = () => {
       if (!cv.isConnected || !focus || !focus.goal) return false;
       focus.goal = 0;
@@ -4096,7 +4096,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
       btns.append(mk('starOff', 'Unstar', () => toggleStarTag(st.n)));
       focusUi.append(text, btns);
       requestAnimationFrame(() => { focusUi.classList.add('on'); backBtn.classList.add('on'); });
-      setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0);
+      setTimeout(focusPalInput, 0);
     };
 
     const localXY = (e) => {
@@ -5076,7 +5076,7 @@ html.rb-site .rb-fav-chips.rb-sl .rb-fav-chip.on { background: transparent; }
     const root = el('div', 'rb-taste');
     d.appendChild(root);
     root.appendChild(el('div', 'ds-detail-title', 'Taste'));
-    root.addEventListener('click', () => setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0));
+    root.addEventListener('click', () => setTimeout(focusPalInput, 0));
     if (!items.length) {
       root.appendChild(el('div', 'rb-pal-detail-sub', 'Sync your favorites to see your taste.'));
       return;
@@ -8081,7 +8081,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     const head = (m && m[1]) || '';
     const neg = (m && m[2]) || '';
     PAL.input.value = head + neg + value + ' ';
-    PAL.input.focus();
+    focusPalInput();
     renderPalette(false);
     scheduleRemote();
   }
@@ -8781,7 +8781,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     [['Back up settings', () => { backupSettings(); refreshInfo(); }], ['Restore settings', restoreSettings], ['Save data to a file', exportData], ['Load data from a file', importData]].forEach(([label, fn]) => {
       const b = el('button', 'rb-btn rb-btn-ghost', label);
       b.type = 'button';
-      b.addEventListener('click', () => { fn(); setTimeout(() => { if (PAL.input) PAL.input.focus(); }, 0); });
+      b.addEventListener('click', () => { fn(); setTimeout(focusPalInput, 0); });
       row.appendChild(b);
     });
     const refreshInfo = () => { d.replaceChildren(); renderDataPane(d); };
@@ -9275,15 +9275,6 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.prefixRow = backdrop.querySelector('#rb-pal-prefixes');
     if (MOBILE) {
       PAL.input.placeholder = 'Search tags or jump to…';
-      // No keyboard until the field itself is tapped: inputmode "none" keeps every automatic focus() quiet.
-      PAL.input.setAttribute('inputmode', 'none');
-      PAL.input.addEventListener('pointerdown', (e) => {
-        if (PAL.input.getAttribute('inputmode') !== 'none') return;
-        e.preventDefault();
-        PAL.input.setAttribute('inputmode', 'text');
-        PAL.input.blur();
-        PAL.input.focus();
-      });
       const head = backdrop.querySelector('.ds-panel-head');
       const back = el('button', 'rb-pal-back');
       back.type = 'button';
@@ -9336,7 +9327,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     [PAL.list, PAL.detail].forEach((n) => n.addEventListener('mousedown', (e) => {
       if (e.target.closest('input, textarea, select, label')) return; // a slider gives the focus back when it is let go
       if (n === PAL.list || !e.target.closest('button')) e.preventDefault();
-      PAL.input.focus();
+      focusPalInput();
     }));
 
     // In place, not renderPalette(): a new row would end the drag.
@@ -9348,14 +9339,14 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       DS.setRange(e.target, settings[r.range.key]);
       renderDetail(r);
     });
-    PAL.list.addEventListener('change', () => PAL.input.focus());
+    PAL.list.addEventListener('change', () => focusPalInput());
 
     // Esc inside a form field in the detail pane goes back to the search box.
     PAL.detail.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !e.target.matches('.rb-cf-in')) return;
       e.preventDefault();
       e.stopPropagation();
-      PAL.input.focus();
+      focusPalInput();
     });
 
     PAL.input.addEventListener('input', () => {
@@ -9436,7 +9427,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
       b.addEventListener('click', () => {
         openMode(b.dataset.prefix);
         PAL.input.value = '';
-        PAL.input.focus();
+        focusPalInput();
         renderPalette(false);
       });
     });
@@ -9808,7 +9799,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     PAL.index = 0;
     renderPalette(false);
     scheduleRemote();
-    PAL.input.focus();
+    focusPalInput();
   }
 
   // Enter loads the search here. navigate = true (Ctrl+Enter) opens it on the site, same tab.
@@ -9912,11 +9903,15 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     focusPalette();
   }
 
+  // On phones only a tap on the field focuses it: any focus from code can open the keyboard.
+  function focusPalInput() { if (PAL.input && !MOBILE) PAL.input.focus(); }
+
   // Focus is set now and again after the overlay has painted, so the first key lands in the input.
   function focusPalette() {
+    if (MOBILE) return;
     const place = () => {
       if (!PAL.open || !PAL.input) return;
-      PAL.input.focus();
+      focusPalInput();
       const n = PAL.input.value.length;
       try { PAL.input.setSelectionRange(n, n); } catch (e) { /* not focusable yet */ }
     };
@@ -9930,7 +9925,7 @@ html.rb-mobile .rb-feed-sheet .rb-feed-chip { padding: 0 16px; font-size: 14px; 
     if (!PAL.open) return;
     PAL.open = false;
     PAL.armed = null;
-    if (MOBILE) { palUndrill(); if (PAL.input) PAL.input.setAttribute('inputmode', 'none'); }
+    if (MOBILE) palUndrill();
     sfx('palClose');
     if (PAL.backdrop) PAL.backdrop.classList.remove('open');
     if (PAL.input) PAL.input.blur();
